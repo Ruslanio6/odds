@@ -214,6 +214,28 @@ footer .bar,footer .row{position:relative;top:32px}
 @media(max-width:420px){#gameTools.plinko .chip{padding:0 6px;gap:4px;font-size:11px}#plHistory{gap:8px;font-size:11px}}
 @media(max-width:350px){#gameTools.plinko .chip{padding:0 4px;gap:3px;font-size:10px}}
 #gameTools.plinko .variants{border-radius:8px;background:#191919}
+
+#mineHistory{display:flex;min-width:0;flex:1;justify-content:flex-end;gap:13px;margin-left:14px;overflow:hidden;mask-image:linear-gradient(90deg,transparent 12%,#000 calc(100% - 51px));font-variant-numeric:tabular-nums}
+#mineHistory span{flex:none;color:#999}
+#mineHistory span:last-child{color:white;font-weight:600}
+#grid button{position:relative;isolation:isolate}
+#grid button.open{background:radial-gradient(ellipse,#292929,#141414 76%);box-shadow:inset 0 0 0 1px #ffffff0b}
+#grid button.bomb{background:radial-gradient(ellipse,#484848,#1c1c1c)}
+#grid .bomb svg{width:66%;height:66%;filter:drop-shadow(0 0 7px #fff4)}
+#grid .open.passive{background:#111}
+#grid .passive svg{opacity:.22;filter:none}
+#grid .passive.bomb svg{opacity:.47}
+#grid em{position:absolute;inset:0;opacity:0;border-radius:inherit;background:linear-gradient(150deg,#252525,#1a1a1a);box-shadow:inset 0 1px #ffffff10}
+#grid em:before{content:"";position:absolute;top:46%;left:46%;width:8%;height:8%;border-radius:50%;background:#555}
+#grid .shock{position:absolute;inset:0;pointer-events:none;border-radius:50%;border:1px solid #ffffff88;box-shadow:0 0 12px #fff4}
+#grid button:enabled i{transition:transform .28s,background .28s}
+#grid button:enabled:hover i{transform:scale(1.6)}
+#grid button:enabled:active{transform:scale(.88)}
+@media(prefers-reduced-motion:reduce){#grid em{display:none}}
+#grid .blast{position:absolute;width:0;height:0;pointer-events:none;z-index:6}
+#mineHistory{transition:margin-left .33s ease}
+.picking #mineHistory{margin-left:calc(var(--clearance,0px) + 14px)}
+#stage:has(#grid) #detail{font-size:clamp(10px,3.15vw,13px)}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
 <script>
@@ -378,11 +400,11 @@ function ripple(node,power){
 }
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
- if(mode===1){
+ if(mode===1||mode===2){
   waves=waves.filter(w=>now-w.start<850)
   kickLight*=Math.exp(-dt*6)
  }
- const goal=mode===1?10+Math.min(24,balls*4)+kickLight*50:(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
+ const goal=mode===2?10+kickLight*65:mode===1?10+Math.min(24,balls*4)+kickLight*50:(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
  const age=Math.max(0,(now-recoilAt)/1500)
  if(age<.68){
   // Brief coast, reverse impulse and a smaller settling bounce.
@@ -401,7 +423,7 @@ function skyLoop(now){
  let {x,y}=star,len=Math.max(.12,(Math.abs(speed)-22)*z*.029)
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
- if(mode===1){
+ if(mode===1||mode===2){
   let glow=0
   for(const wave of waves){
    const elapsed=(now-wave.start)/850
@@ -420,6 +442,7 @@ function skyLoop(now){
  ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.85,y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
+ if(mode===2&&starBursts.length)drawBursts(now)
  if(!reduced.matches)skyFrame=requestAnimationFrame(skyLoop)
 }
 sizeSky()
@@ -701,20 +724,20 @@ function plHistory(){
  motion(strip.lastChild,[{opacity:0,transform:'translateX(6px)'},{opacity:1,transform:'none'}],250)
 }
 function controls(){
- extra.hidden=!mode;extra.classList.toggle("plinko",mode===1)
+ extra.hidden=!mode;extra.classList.toggle("plinko",mode!==0)
  if(!mode)return
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
  extra.innerHTML=mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
- options('Мин','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="progress"></span>'
+ options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div id="plHistory" aria-label="Последние результаты"></div>')
   plHistory()
  }
  extra.querySelectorAll('.chip').forEach(btn=>btn.onclick=()=>{
   let panel=btn.nextElementSibling,open=panel.hidden
-  if(mode===1){
+
    if(!open){closeChoices();return}
    closeChoices()
    const wrap=btn.parentElement
@@ -723,6 +746,7 @@ function controls(){
    wrap.style.setProperty('--open',panel.offsetWidth+'px')
    wrap.style.setProperty('--shift',Math.min(0,extra.clientWidth-offset-panel.offsetWidth)+'px')
    const left=Math.min(offset,extra.clientWidth-panel.offsetWidth)
+   if(mode===2)extra.style.setProperty('--clearance',Math.max(0,panel.offsetWidth-wrap.offsetWidth)+'px')
    extra.querySelectorAll('.choice,#plHistory').forEach(other=>{
     if(other!==wrap&&other.offsetLeft<left+panel.offsetWidth+2&&other.offsetLeft+other.offsetWidth>left-2)other.classList.add('covered')
    })
@@ -730,10 +754,6 @@ function controls(){
    wrap.classList.add('unfold')
    extra.classList.add('picking')
    Array.from(panel.children).forEach((item,i)=>motion(item,[{opacity:0,transform:'translateX(-5px)'},{opacity:1,transform:'none'}],215,50+i*26))
-   return
-  }
-  closeChoices()
-  if(open){panel.hidden=false;btn.setAttribute('aria-expanded',true);motion(panel,[{opacity:0,transform:'translateY(5px) scale(.94)'},{opacity:1,transform:'none'}],220)}
  })
  extra.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{
   if(balls||live)return
@@ -746,7 +766,11 @@ function controls(){
    if(btn.dataset.key==='count'){launched=0;$('#result').classList.remove('plScore');words($('#result'),'×'+count)}
    else board()
    update()
-  }else show(mode)
+  }else{
+   btn.closest('.choice').querySelector('b').textContent=v
+   btn.parentElement.querySelectorAll('button').forEach(other=>other.classList.toggle('chosen',btn===other))
+   closeChoices();grid();update()
+  }
  })
 }
 function closeChoices(){
@@ -931,37 +955,202 @@ function drop(s,delay,ghost=false){
  }
  sample()
 }
-function grid(){
- stage.innerHTML='<div class="readout"><strong id="result">1.00×</strong><span id="detail">Первая клетка '+mineX(.97,0,mines).toFixed(2)+'×</span></div><div id="grid">'+Array.from({length:25},(_,i)=>'<button disabled aria-label="Клетка '+(i+1)+'" onclick="pick('+i+')"><i></i></button>').join('')+'</div>'
- $('#progress').textContent='Безопасных клеток · '+(25-mines)
+function mineHistory(){
+ const history=$('#mineHistory')
+ history.innerHTML=historyLog.filter(r=>r.mode===2).slice(-10).map(r=>'<span>'+r.x.toFixed(2)+'×</span>').join('')
+ motion(history.lastChild,[{opacity:0,transform:'translateX(9px)'},{opacity:1,transform:'none'}],330)
 }
-function reveal(i,delay=0){
- let el=$('#grid').children[i]
- el.disabled=true;el.className='open'
- el.innerHTML='<svg viewBox="0 0 40 40">'+(hidden.has(i)?'<circle cx="20" cy="20" r="15" fill="#222" stroke="#777"/><path d="M14 14L26 26M14 26L26 14" stroke="#eee" stroke-width="2.8" stroke-linecap="round"/>':'<path fill="#fff" d="M20 1Q22 18 39 20Q22 22 20 39Q18 22 1 20Q18 18 20 1"/>')+'</svg>'
- motion(el,[{transform:'scale(.79) rotateX(48deg)'},{transform:'scale(1.06) rotateX(-7deg)'},{transform:'none'}],390,delay)
- motion(el.firstChild,[{transform:'scale(.15) rotate(-25deg)',opacity:0},{transform:'scale(1.16) rotate(5deg)',opacity:1},{transform:'none'}],470,delay)
+function mineDetail(n,multiplier){
+ return 'Следующая клетка '+mineX(multiplier,n,mines).toFixed(2)+'× · Открыто '+n+' из '+(25-mines)
+}
+function scatterTiles(grid,origin,size){
+ // Solve the kick and spring return at 120 Hz. Transfer momentum across
+ // adjacent edges when tiles close the gap between them.
+ const tiles=Array.from(grid.children,(el,i)=>{
+  const dx=i%5-origin%5,dy=Math.floor(i/5)-Math.floor(origin/5)
+  const distance=Math.hypot(dx,dy)
+  const kick=distance?size*5.6*Math.exp(-1.36*(distance-1))/distance:0
+  return {el,x:0,y:0,vx:dx*kick,vy:dy*kick,a:0,spin:kick*(Math.random()-.5)*1.12,frames:[]}
+ })
+ const gap=parseFloat(getComputedStyle(grid).gap)
+ const dt=1/120
+ function contact(a,b,axis){
+  const depth=a[axis]-b[axis]-gap
+  if(depth<=0)return
+  const v='v'+axis
+  const impulse=Math.max(0,a[v]-b[v])*.77
+  a[v]-=impulse;b[v]+=impulse
+  a[axis]-=depth*.5;b[axis]+=depth*.5
+  a.spin+=impulse*.13;b.spin-=impulse*.13
+ }
+ for(let frame=0;frame<122;frame++){
+  for(const p of tiles){
+   p.frames.push({transform:'translate('+p.x+'px,'+p.y+'px) rotate('+p.a+'deg)'})
+   for(const axis of ['x','y']){
+    const v='v'+axis
+    p[v]-=(265*p[axis]+14*p[v])*dt
+    p[axis]+=p[v]*dt
+   }
+   p.spin-=(215*p.a+13*p.spin)*dt
+   p.a+=p.spin*dt
+  }
+  for(let pass=0;pass<3;pass++)tiles.forEach((p,i)=>{
+   if(i%5<4)contact(p,tiles[i+1],'x')
+   if(i<20)contact(p,tiles[i+5],'y')
+  })
+ }
+ for(const p of tiles){
+  p.frames.push({transform:'none'})
+  p.el.animate(p.frames,{duration:1017,easing:'linear'})
+ }
+}
+let starBursts=[]
+function burstPair(grid){
+ const box=grid.getBoundingClientRect()
+ const y=box.top+box.height/2
+ starBursts=[-1,1].map((side,i)=>{
+  const x=side<0?Math.max(16,box.left-58):Math.min(innerWidth-16,box.right+58)
+  const target=y+side*box.height*.21
+  let nearest=null,best=Infinity
+  for(const s of stars){
+   if(s.x<10||s.x>innerWidth-10||s.y<box.top||s.y>box.bottom)continue
+   if(side<0?s.x>box.left-6:s.x<box.right+6)continue
+   const d=Math.hypot(s.x-x,s.y-target)
+   if(d<best){nearest=s;best=d}
+  }
+  return {x:nearest?.x??x,y:nearest?.y??target,start:performance.now()+75+i*115}
+ })
+}
+function drawBursts(now){
+ starBursts=starBursts.filter(s=>now-s.start<670)
+ ctx.save()
+ for(const s of starBursts){
+  const t=(now-s.start)/670
+  if(t<0)continue
+  ctx.translate(s.x,s.y)
+  const r=15*Math.sin(Math.min(1,t*4)*Math.PI)
+  ctx.globalAlpha=.97;ctx.fillStyle='white';ctx.shadowColor='white';ctx.shadowBlur=7
+  ctx.beginPath();ctx.moveTo(0,-r)
+  for(let i=0;i<4;i++){ctx.quadraticCurveTo(0,0,r,0);ctx.rotate(Math.PI/2)}
+  ctx.fill()
+  const u=Math.max(0,(t-.12)/.88)
+  ctx.globalAlpha=(1-u)**2;ctx.lineWidth=1.5
+  for(let i=0;i<10;i++){
+   const dist=(25+12*Math.sin(i*3.7))*(1-(1-u)**3)
+   ctx.beginPath();ctx.moveTo(dist,0);ctx.lineTo(dist+6*(1-u),0);ctx.stroke()
+   ctx.rotate(Math.PI/5)
+  }
+  ctx.translate(-s.x,-s.y)
+ }
+ ctx.restore()
+}
+function explodeMine(origin){
+ const grid=$('#grid'),cell=grid.children[origin]
+ const size=cell.offsetWidth
+ scatterTiles(grid,origin,size)
+ burstPair(grid)
+ const fx=document.createElement('div')
+ fx.className='blast'
+ fx.style.left=cell.offsetLeft+size/2+'px'
+ fx.style.top=cell.offsetTop+size/2+'px'
+ grid.append(fx)
+ function particle(style,frames,duration,delay=0){
+  const p=document.createElement('div')
+  p.style.cssText='position:absolute;translate:-50% -50%;'+style
+  fx.append(p)
+  p.animate(frames,{duration,delay,fill:'both',easing:'ease-out'})
+ }
+ particle('width:170px;height:170px;background:radial-gradient(white 3%,#fff9 15%,#fff2 43%,transparent 69%)',
+ [{transform:'scale(.08)'},{transform:'scale(1.12)',opacity:.94,offset:.25},{transform:'scale(1.5)',opacity:0}],390)
+ for(let j=0;j<2;j++)particle('width:64px;height:64px;border-radius:50%;border:1px solid #fff9;box-shadow:0 0 15px #fff3,inset 0 0 12px #fff4',
+ [{opacity:1,transform:'scale(.2)'},{opacity:0,transform:'scale('+(j?2.5:3.8)+')'}],510,j*85)
+ for(let j=0;j<29;j++){
+  const a=(j+Math.random()*.7)*Math.PI*2/29,dist=size*(.9+Math.random()*1.5),dx=Math.cos(a)*dist,dy=Math.sin(a)*dist
+  const streak=j%3!==0
+  particle('background:#fff;border-radius:3px;height:'+(streak?1.5:4)+'px;width:'+(streak?14:4)+'px;box-shadow:0 0 6px #fff8',
+  [0,.24,.55,1].map(t=>({offset:t,opacity:1-t*t,transform:'translate('+dx*t+'px,'+(dy*t+(streak?0:39*t*t))+'px) rotate('+(a+(streak?0:t*5))+'rad) scale('+(1-t*.84)+')'})),streak?310+Math.random()*180:550+Math.random()*260)
+ }
+ setTimeout(()=>fx.remove(),850)
+}
+function grid(){
+ stage.innerHTML='<div class="readout"><strong id="result" class="plScore">1.00×</strong><span id="detail">'+mineDetail(0,.97)+'</span></div><div id="grid">'+Array.from({length:25},(_,i)=>'<button disabled aria-label="Клетка '+(i+1)+'" onclick="pick('+i+')"><i></i></button>').join('')+'</div>'
+ mineHistory()
+}
+const bombIcon=`<svg viewBox="0 0 48 48" fill="none">
+ <path d="M29 15Q29 4 37 8" stroke="#eee" stroke-width="2.6" stroke-linecap="round"/>
+ <path d="M39 1Q40 7 46 8Q40 9 39 15Q38 9 32 8Q38 7 39 1" fill="white"/>
+ <g transform="rotate(25 21 28)">
+ <rect x="15" y="9" width="12" height="9" rx="2.5" fill="#bbb"/>
+ <circle cx="21" cy="28" r="15" fill="#eee"/>
+ <path d="M7 33A15 15 0 0 0 36 27Q29 43 7 33" fill="#bbb"/>
+ <path d="M11 26Q12 21 17 19" stroke="#636363" stroke-width="3" stroke-linecap="round"/>
+ </g></svg>`
+const starIcon='<svg viewBox="0 0 40 40"><path fill="white" d="M20 1C22 15 25 18 39 20C25 22 22 25 20 39C18 25 15 22 1 20C15 18 18 15 20 1"/></svg>'
+function mineScore(value,lost=false){
+ const el=$('#result'),text=value.toFixed(2)+'×'
+ el.innerHTML=Array.from(text,c=>'<b class="'+(c==='×'?'times':c==='.'?'point':'')+'"><i>'+c+'</i></b>').join('')
+ el.style.fontSize='min('+Math.min(42,280/text.length)+'px,'+Math.min(9,74/text.length)+'vw)'
+ if(reduced.matches)return
+ el.getAnimations().forEach(a=>a.cancel())
+ Array.from(el.children).forEach((digit,i)=>{
+  if(/\d/.test(digit.textContent))motion(digit.firstChild,[{transform:'translateY('+(lost?'-':'')+'85%)',opacity:.1},{transform:'translateY(-6%)'},{transform:'none',opacity:1}],310,i*18)
+ })
+ const tilt=(Math.random()-.5)*7
+ const frames=lost?['translateX(-6px)','translateX(6px)','translateX(-4px)','translateX(3px)','none']:['scale(.94,1.04)','scale(1.14,.96) rotate('+tilt+'deg)','scale(1.03,1.12)','scale(.985)','none']
+ el.animate(frames.map(transform=>({transform})),{duration:lost?325:435,easing:'ease-out'})
+}
+function reveal(i,delay=0,passive=false){
+ const el=$('#grid').children[i],bomb=hidden.has(i)
+ el.disabled=true
+ el.className='open'+(bomb?' bomb':' gem')+(passive?' passive':'')
+ el.setAttribute('aria-label','Клетка '+(i+1)+(bomb?' · Бомбочка':' · Звезда'))
+ el.innerHTML=(bomb?bombIcon:starIcon)+'<em></em>'
+ if(reduced.matches)return
+ el.getAnimations().forEach(a=>a.cancel())
+ const cover=el.lastChild
+ cover.animate([{transform:'none',opacity:1},{offset:.23,transform:'scale(.9,.86)',opacity:1},{transform:'perspective(160px) rotateX(88deg) scale(.6)',opacity:0}],{duration:245,delay,fill:'both',easing:'ease-in'})
+ motion(el.firstChild,[{transform:'scale(.08) rotate(-40deg)',opacity:0},{transform:'scale(1.3,.99) rotate(9deg)',opacity:1},{transform:'scale(.91,1.06) rotate(-3deg)'},{transform:'none'}],490,delay+155)
+ if(passive)return
+ const ring=document.createElement('span')
+ ring.className='shock';el.append(ring)
+ ring.animate([{transform:'scale(.32)',opacity:.9},{transform:'scale(1.65)',opacity:0}],{delay:155,duration:470,easing:'ease-out',fill:'both'}).finished.then(()=>ring.remove())
+ setTimeout(()=>{
+  if(!el.isConnected)return
+  hit(el,bomb?32:15,bomb?96:48)
+  ripple(el,bomb?2.6:1.35)
+  if(bomb){
+   explodeMine(i)
+  }else{
+   Array.from($('#grid').children).forEach((other,k)=>{
+    if(other.disabled||Math.hypot(i%5-k%5,Math.floor(i/5)-Math.floor(k/5))>1.5)return
+    motion(other.firstChild,[{background:'#eee',transform:'scale(1.7)'},{background:'#555',transform:'none'}],470)
+   })
+  }
+ },160)
 }
 function pick(i){
  if(!live||opened.has(i))return
- const cell=$('#grid').children[i]
- hit(cell,hidden.has(i)?30:12,hidden.has(i)?80:40);reveal(i)
+ reveal(i)
  if(hidden.has(i))return finish(false,i)
  ratio=mineX(ratio,opened.size,mines);opened.add(i)
- words($('#result'),ratio.toFixed(2)+'×')
- $('#progress').textContent='Открыто '+opened.size+' / '+(25-mines)
+ mineScore(ratio)
  if(opened.size===25-mines)return finish(true,i)
- words($('#detail'),'Следующая клетка '+mineX(ratio,opened.size,mines).toFixed(2)+'×');update()
+ words($('#detail'),mineDetail(opened.size,ratio))
+ update()
 }
-function finish(win,origin=12){
- live=false;let amount=credit(win?ratio:0)
+function finish(win,origin=[...opened].pop()??12){
+ live=false
+ const amount=credit(win?ratio:0)
  for(let i=0;i<25;i++){
- let el=$('#grid').children[i]
- if(!el.disabled){reveal(i,50*Math.hypot(i%5-origin%5,Math.floor(i/5)-Math.floor(origin/5)));el.style.opacity=.28}
+  const el=$('#grid').children[i]
+  const delay=48*Math.hypot(i%5-origin%5,Math.floor(i/5)-Math.floor(origin/5))
+  if(!el.disabled)reveal(i,(win?180:335)+delay,true)
+  else if(win)motion(el.firstChild,[{transform:'scale(1)'},{transform:'scale(1.42) rotate(45deg)'},{transform:'scale(1) rotate(90deg)'}],460,delay)
  }
- if(!win){words($('#result'),'0.00×');pulse($('#grid'),.96)}
- else hit($('#result'),18,63)
- words($('#detail'),win?'Забрано '+money(amount):'Мина · −'+money(stake))
+ if(!win)mineScore(0,true)
+ else {hit($('#result'),18,63);ripple($('#result'),1.95);pulse($('#result'),.86)}
+ words($('#detail'),'Открыто '+opened.size+' из '+(25-mines)+(win?' · Забрано '+money(amount):' · Бомбочка'))
+ mineHistory()
  $('#label').textContent='';update()
 }
 act.onclick=()=>{
@@ -987,7 +1176,7 @@ act.onclick=()=>{
  grid();hidden=new Set();opened=new Set();ratio=.97
  while(hidden.size<mines)hidden.add(Math.floor(rnd()*25))
  for(let el of $('#grid').children){el.disabled=false;motion(el,[{transform:"scale(.84)",opacity:.35},{transform:"none",opacity:1}],310,12*Array.from(el.parentNode.children).indexOf(el))}
- $('#progress').textContent='Открыто 0 / '+(25-mines);update()
+ update()
 }
 show(0)
 </script></html>
