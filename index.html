@@ -236,6 +236,23 @@ footer .bar,footer .row{position:relative;top:32px}
 #mineHistory{transition:margin-left .33s ease}
 .picking #mineHistory{margin-left:calc(var(--clearance,0px) + 14px)}
 #stage:has(#grid) #detail{font-size:clamp(10px,3.15vw,13px)}
+
+nav{border:0;box-shadow:none;gap:0;width:min(100%,394px);height:47px;padding:5px;overflow:hidden;justify-content:flex-start}
+nav:before{top:5px;box-shadow:none;background:#2b2b2b}
+nav button{flex:0 0 25%;padding:0;min-width:0}
+nav button[hidden]{display:none}
+@media(max-width:380px){nav button{font-size:12px;gap:4px}nav button svg{width:14px}}
+.orbitScore{position:absolute;display:grid;justify-items:center;gap:4px;pointer-events:none;line-height:1.12;font-variant-numeric:tabular-nums}
+.orbitScore strong{font-size:clamp(32px,9vw,43px);font-weight:600;letter-spacing:-.04em}
+.orbitScore span{font-size:12px;color:#aaa}
+#orbitPast{display:flex;flex:1;justify-content:flex-end;gap:13px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 55%);font-variant-numeric:tabular-nums;white-space:nowrap}
+#orbitPast.covered{opacity:0}
+#orbitPast span:last-child{color:#fff}
+#orbitPast span{flex:none}
+#orbit{touch-action:manipulation}
+#orbBall circle{transform-box:fill-box;transform-origin:center}
+.orbitScore strong{display:flex;align-items:center;justify-content:center;width:6ch;text-align:center;line-height:1.15;font-variant-numeric:tabular-nums}
+@media(max-width:360px){#orbitPast{font-size:11px;gap:8px}.orbitScore span{font-size:11px}}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
 <script>
@@ -243,7 +260,10 @@ const $=s=>document.querySelector(s),stage=$('#stage'),bet=$('.field input'),act
 const crashPoint=u=>Math.max(1,.97/(1-u)),mineX=(x,k,m)=>x*(25-k)/(25-k-m)
 let bank=1000,mode=0,stake=0,live=false,balls=0,mines=3,opened,hidden,ratio,start,limit,frame,historyLog=[]
 const icons=['M2 10L22 2l-8 20-3-9zM11 13L22 2','M12 4h.1M8 11h.1M16 11h.1M4 18h.1M12 18h.1M20 18h.1','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z']
-$('nav').innerHTML=['Crash','Plinko','Mines'].map((name,i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
+icons.push('M21 12a9 9 0 1 1-9-9M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
+let firstTab=0
+const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit]]
+$('nav').innerHTML=games.map(([name],i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function motion(el,frames,duration=400,delay=0){
  if(!el||reduced.matches)return
@@ -412,6 +432,8 @@ function skyLoop(now){
  }else speed+=(goal-speed)*(1-Math.exp(-dt*6))
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.lineCap='round';ctx.strokeStyle='#fff'
+ const rect=mode===3?stage.getBoundingClientRect():null
+ if(rect){ctx.save();ctx.beginPath();ctx.rect(0,0,innerWidth,innerHeight);ctx.clip()}
  for(let star of stars){
  let {z,phase}=star
  let delta=speed*z*dt
@@ -421,6 +443,20 @@ function skyLoop(now){
  if(star.x< -20){star.x=innerWidth+15;star.y=Math.random()*innerHeight}
  if(star.y>innerHeight+20){star.y=-15;star.x=Math.random()*innerWidth}
  let {x,y}=star,len=Math.max(.12,(Math.abs(speed)-22)*z*.029)
+ if(rect){
+  const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2
+  const a=skyAngle*(.5+.5*z),dx=x-cx,dy=y-cy
+  const rx=dx*Math.cos(a)-dy*Math.sin(a),ry=dx*Math.sin(a)+dy*Math.cos(a)
+  x=cx+rx;y=cy+ry
+  len=Math.abs(skyRate)*.028*z
+  ctx.lineWidth=.6+z;ctx.globalAlpha=(.25+.4*z)*(.75+.25*Math.sin(now*.002+phase))
+  const radius=Math.hypot(rx,ry)
+  if(radius>0){
+   const angle=Math.atan2(ry,rx)
+   ctx.beginPath();ctx.arc(cx,cy,radius,angle,angle+Math.max(.001,len));ctx.stroke()
+  }
+  continue
+ }
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
  if(mode===1||mode===2){
@@ -442,6 +478,7 @@ function skyLoop(now){
  ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.85,y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
+ if(rect)ctx.restore()
  if(mode===2&&starBursts.length)drawBursts(now)
  if(!reduced.matches)skyFrame=requestAnimationFrame(skyLoop)
 }
@@ -469,8 +506,18 @@ function menu(which){
 $('#autoBtn').onclick=()=>menu(true)
 document.addEventListener('pointerdown',e=>{if(!tools.contains(e.target))menu()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu()})
+function windowStart(i,start,length){
+ return Math.max(0,Math.min(length-4,i<=start?i-1:i>=start+3?i-2:start))
+}
 function slide(i){
  let nav=$('nav'),target=nav.children[i]
+ const before=firstTab
+ firstTab=windowStart(i,firstTab,nav.children.length)
+ Array.from(nav.children).forEach((b,k)=>{
+  b.hidden=k<firstTab||k>=firstTab+4
+  b.setAttribute('aria-pressed',k===i)
+  if(before!==firstTab&&!b.hidden)motion(b,[{transform:'translateX('+Math.sign(firstTab-before)*65+'%)'},{transform:'none'}],340)
+ })
  nav.style.setProperty('--left',target.offsetLeft+'px')
  nav.style.setProperty('--w',target.offsetWidth+'px')
 }
@@ -485,12 +532,13 @@ function update(){
  for(let e of [bet,$('#half'),$('#twice')])e.disabled=live
  $('#reset').disabled=live||balls>0
  extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
+ if(mode===3&&live){act.disabled=true;act.textContent='Вращение…';return}
  if(mode===1){
   invalid=invalid||+bet.value*count>bank
   if(!launched)$('#detail').textContent=''
  }
  act.disabled=live?mode===2&&!opened.size:invalid
- let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать'][mode]
+ let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать','Крутить'][mode]
  if(mode===1&&count>1)caption=invalid?(+bet.value*count>bank?'Мало монет':'Укажи ставку'):'Бросить '+count+' · '+fmt(+bet.value*count)
  if(live){
   if(!$('#amount'))act.innerHTML='<span class="take">Забрать</span><span id="amount"></span>'
@@ -526,13 +574,13 @@ function credit(x,s=stake){
 }
 function show(i){
  cancelAnimationFrame(follow);follow=0;finishFlight()
- if(live||balls){if(i!==mode){const label=$('#label');if(!label.firstChild)label.append(document.createTextNode(''));label.firstChild.textContent=balls?'Шары ещё летят ':'Заверши раунд '}return}
+ if(live||balls){if(i!==mode){const label=$('#label');if(!label.firstChild)label.append(document.createTextNode(''));label.firstChild.textContent=mode===3?'Идёт вращение':balls?'Шары ещё летят ':'Заверши раунд '}return}
  let direction=Math.sign(i-mode);mode=i;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j===i))
  $('#label').textContent=''
  tools.hidden=!!i;recent();menu();controls()
  cancelAnimationFrame(skyFrame);sky.style.opacity=1
  skyLoop(performance.now())
- ;[plane,board,grid][i]();update();slide(i)
+ ;games[i][1]();update();slide(i)
  if(direction)motion(stage,[{opacity:.1,transform:'translateX('+direction*22+'px) scale(.96)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],360)
 }
 let follow=0,pendingRound=null
@@ -729,7 +777,7 @@ function controls(){
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
- extra.innerHTML=mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ extra.innerHTML=mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div id="plHistory" aria-label="Последние результаты"></div>')
@@ -747,7 +795,7 @@ function controls(){
    wrap.style.setProperty('--shift',Math.min(0,extra.clientWidth-offset-panel.offsetWidth)+'px')
    const left=Math.min(offset,extra.clientWidth-panel.offsetWidth)
    if(mode===2)extra.style.setProperty('--clearance',Math.max(0,panel.offsetWidth-wrap.offsetWidth)+'px')
-   extra.querySelectorAll('.choice,#plHistory').forEach(other=>{
+   extra.querySelectorAll('.choice,#plHistory,#orbitPast').forEach(other=>{
     if(other!==wrap&&other.offsetLeft<left+panel.offsetWidth+2&&other.offsetLeft+other.offsetWidth>left-2)other.classList.add('covered')
    })
    btn.setAttribute('aria-expanded',true)
@@ -758,6 +806,10 @@ function controls(){
  extra.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{
   if(balls||live)return
   const v=+btn.dataset.val
+  if(mode===3){
+   if(btn.dataset.key==='orbitRisk')orbitRisk=v;else orbitCount=v
+   closeChoices();controls();orbit();return
+  }
   switch(btn.dataset.key){case 'risk':risk=v;break;case 'rows':rows=v;break;case 'count':count=v;break;case 'mines':mines=v;break}
   if(mode===1){
    btn.closest('.choice').querySelector('b').textContent=btn.textContent
@@ -844,9 +896,8 @@ function simulate(n){
   }
  }
 }
-function plScore(value,final=false){
- const node=$('#result')
- const text=value.toFixed(1)+'×'
+function plScore(value,final=false,node=$('#result'),precision=1){
+ const text=value.toFixed(precision)+'×'
  if(node.textContent===text&&!final)return
  node.classList.add('plScore')
  const old=node.textContent
@@ -1153,10 +1204,222 @@ function finish(win,origin=[...opened].pop()??12){
  mineHistory()
  $('#label').textContent='';update()
 }
+let orbitPhase=0,orbitIndex=0,orbitCount=16,orbitRisk=1,orbitValues=[],skyAngle=0,skyRate=0
+const tau=Math.PI*2
+function orbitTable(n,r){
+ // Equal angles, equal probabilities. Use the closest total to 97% representable in tenths.
+ const values=[],peaks={12:[2,4,8],16:[2.5,5,10],20:[3,6,12]}[n]
+ for(let i=0;i<n;i++){
+  let value=i===0?peaks[r]:i%4===2?[1.3,1.5,1.4][r]:i%4===0?[1.1,1.2,1][r]:0
+  values.push(Math.round(value*10))
+ }
+ let left=Math.round(9.7*n)-values.reduce((a,b)=>a+b,0)
+ // Use the remaining odd pockets for the low outcomes.
+ if(left<n/2){
+  for(let i=2;i<n;i+=2)values[i]=i%4===2?8:(n===12?3:4)
+  left=Math.round(9.7*n)-values.reduce((a,b)=>a+b,0)
+ }
+ let remaining=n/2
+ for(let i=1;i<n;i+=2){
+  const v=Math.round(left/remaining)
+  values[i]=v;left-=v;remaining--
+ }
+ return values.map(v=>v/10)
+}
+function orbitHistory(){
+ const el=$('#orbitPast')
+ el.innerHTML=historyLog.filter(r=>r.mode===3).slice(-8).map(r=>'<span>'+r.x.toFixed(1)+'×</span>').join('')
+ motion(el.lastChild,[{opacity:0,transform:'translateX(8px)'},{opacity:1,transform:'none'}],320)
+}
+function polar(a,r){return [Math.sin(a)*r,-Math.cos(a)*r]}
+function orbit(){
+ orbitPhase=0;orbitIndex=0;skyRate=0
+ const n=orbitCount,step=tau/n
+ orbitValues=orbitTable(n,orbitRisk)
+ let wheel=''
+ for(let i=0;i<n;i++){
+  const v=orbitValues[i],a=step*i,w=step/2-.016
+  const pt=(t,r)=>polar(t,r).join(' ')
+  const l=a-w,r=a+w,c=10
+  const arc='M'+pt(l+c/182,182)+' A182 182 0 0 1 '+pt(r-c/182,182)
+   +' Q'+pt(r,182)+' '+pt(r,182-c)+' L'+pt(r,136+c)
+   +' Q'+pt(r,136)+' '+pt(r-c/136,136)+' A136 136 0 0 0 '+pt(l+c/136,136)
+   +' Q'+pt(l,136)+' '+pt(l,136+c)+' L'+pt(l,182-c)+' Q'+pt(l,182)+' '+pt(l+c/182,182)+'Z'
+  const [x,y]=polar(a,159)
+  wheel+=`<g id="sector${i}"><path d="${arc}" fill="${i===0?'#343434':v>=1?'url(#orbTile)':'#1b1b1b'}"/>
+  <circle cx="${x}" cy="${y}" r="2.65" fill="${v>=1?'#eee':'#888'}" opacity="0"/>
+  <text transform="translate(${x} ${y})" dy=".35em" font-size="${n===20?12:13}" fill="${v>=1?'#fff':'#aaa'}" font-weight="550" text-anchor="middle">${v.toFixed(1)}×</text></g>`
+ }
+ stage.innerHTML=`<svg id="orbit" viewBox="0 0 448 400"><defs>
+ <linearGradient id="orbTile" x2="0" y2="1"><stop stop-color="#272727"/><stop offset="1" stop-color="#202020"/></linearGradient>
+ <radialGradient id="orbPearl" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".67" stop-color="#eee"/><stop offset="1" stop-color="#888"/></radialGradient>
+ <radialGradient id="orbHalo"><stop stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>
+ <g transform="translate(224 200)"><g id="wheel">${wheel}</g><g id="orbBall" transform="translate(0 -119)"><circle r="24" fill="url(#orbHalo)"/><circle r="8" fill="url(#orbPearl)"/></g></g></svg>
+ <div class="orbitScore"><strong class="plScore"><b>1</b><b class="point">.</b><b>0</b><b class="times">×</b></strong><span>До ${orbitValues[0].toFixed(1)}×</span></div>`
+ orbitHistory()
+ motion($('#wheel'),[{opacity:.2,transform:'scale(.94)'},{opacity:1,transform:'none'}],390)
+}
+function orbitWave(sectors,k){
+ if(reduced.matches)return
+ sectors.forEach((sector,i)=>{
+  const d=Math.abs(i-k),offset=Math.min(d,sectors.length-d)
+  if(offset===0)return
+  sector.animate([{filter:'brightness(1)'},{filter:'brightness(1.42)',offset:.3},{filter:'brightness(1)'}],{duration:390,delay:offset*38})
+ })
+ const halo=$('#orbBall').firstChild
+ halo.animate([{opacity:.8,transform:'scale(.5)'},{opacity:1,transform:'scale(1.9)'},{opacity:1,transform:'scale(1)'}],530)
+}
+// Integrate in world coordinates. The rounded dividers move with the rotor.
+const orbitCoast=2.5-72/240 // Last 72 frames settle into the pocket.
+function orbitFlight(n,from,base,initialRadius,steps){
+ const step=tau/n,h=1/240,stop=steps*h-orbitCoast
+ const cruise=3.3+Math.random()*1.1,brake=.22,ramp=.38
+ const a=base+from*step
+ let x=Math.sin(a)*initialRadius,y=-Math.cos(a)*initialRadius
+ const push=175,inward=190+Math.random()*95,boost=630+Math.random()*195
+ let vx=Math.cos(a)*push-Math.sin(a)*inward,vy=Math.sin(a)*push+Math.cos(a)*inward
+ let last=-99,previous=base
+ const frames=[],hits=[]
+ for(let i=0;i<=steps;i++){
+  // Integrate a trapezoidal speed profile. The rotor locks before the ball.
+  const t=i*h,rt=Math.min(stop,t),braking=Math.max(0,rt-stop+brake)
+  const travel=rt<ramp?rt*rt/(2*ramp):rt-ramp/2-braking*braking/(2*brake)
+  const ring=base-cruise*travel
+  const omega=(ring-previous)/h
+  previous=ring
+  let r=Math.hypot(x,y),nx=x/r,ny=y/r
+  const coast=Math.max(0,(t-stop)/orbitCoast)
+  const drag=.083+3.8*coast*coast,force=100+900*coast+Math.max(0,87-r)*540
+  const drive=t<.32?boost*Math.PI/.64*Math.sin(Math.PI*t/.32):0
+  vx-=ny*drive*h;vy+=nx*drive*h
+  vx+=h*(nx*force-drag*vx);vy+=h*(ny*force-drag*vy)
+  x+=vx*h;y+=vy*h
+  r=Math.hypot(x,y);nx=x/r;ny=y/r
+  const rel=Math.atan2(x,-y)-ring,index=Math.round(rel/step),d=(rel-index*step)*n/2
+  const k=(index%n+n)%n,s=Math.sin(d)
+  const wall=128-(.18+coast*1.1)*s**4
+  if(r>wall){
+   const slope=-2*(.18+coast*1.1)*n*s**3*Math.cos(d)/wall
+   const inv=1/Math.hypot(1,slope)
+   const ax=(nx+slope*ny)*inv,ay=(ny-slope*nx)*inv
+   const impact=(vx+omega*y)*ax+(vy-omega*x)*ay
+   x=nx*wall;y=ny*wall
+   if(impact>0){
+    const impulse=impact*(1+.955*(1-coast**2))
+    vx-=impulse*ax;vy-=impulse*ay
+    if(impact>42&&i-last>9){hits.push({i,k,impact,x,y,nx,ny});last=i}
+   }
+  }else if(r<73){
+   x=nx*73;y=ny*73
+   const speed=Math.min(0,vx*nx+vy*ny)
+   vx-=1.64*speed*nx;vy-=1.64*speed*ny
+  }
+  frames.push({x,y,ring,k})
+ }
+ return {frames,hits,k:frames[steps].k}
+}
+
+function spinOrbit(){
+ live=true;update()
+ const n=orbitCount,step=tau/n,k=Math.floor(rnd()*n),prize=orbitValues[k]
+ const wheel=$('#wheel'),ball=$('#orbBall')
+ wheel.getAnimations().forEach(a=>a.cancel())
+ const sectors=Array.from(wheel.children),texts=sectors.map(g=>g.querySelector('text'))
+ const dots=sectors.map(g=>g.querySelector('circle'))
+ const score=$('.orbitScore strong'),sub=$('.orbitScore span')
+ const from=orbitIndex,baseRing=orbitPhase,baseSky=skyAngle
+ const steps=1440+orbitRisk*192+Math.round((orbitCoast-1.28)*240),peak=2.2+orbitRisk*1.2
+ let start,frames,hits,nextHit=0,lastTick=-Infinity
+ // Keep equal pocket odds independent of launch conditions.
+ function launch(){
+  for(let trial=0;trial<36;trial++){
+   const flight=orbitFlight(n,from,baseRing,baseRing?128:119,steps)
+   if(flight.k!==k||flight.frames.findLastIndex(f=>f.k!==k)<steps-335)continue
+   // Only settle forward into the pocket, without snapping back across it.
+   const last=flight.frames.at(-1),target=last.ring+k*step
+   const gap=Math.atan2(Math.sin(target-Math.atan2(last.x,-last.y)),Math.cos(target-Math.atan2(last.x,-last.y)))
+   if(gap<-.018||gap>.21)continue
+   ;({frames,hits}=flight)
+   const end=frames.at(-1),[tx,ty]=polar(end.ring+k*step,128)
+   for(let j=1;j<=72;j++){
+    const f=1-(1-j/72)**3
+    frames.push({...end,x:end.x+(tx-end.x)*f,y:end.y+(ty-end.y)*f})
+   }
+   start=performance.now()
+   requestAnimationFrame(frameSpin)
+   return
+  }
+  requestAnimationFrame(launch)
+ }
+ function collide(h,now){
+  const sector=sectors[h.k],p=Math.min(1,h.impact/520)
+  const [dx,dy]=polar(step*h.k,2+7*p)
+  const move=f=>'translate('+dx*f+'px,'+dy*f+'px)'
+  sector.getAnimations({subtree:true}).forEach(a=>a.cancel())
+  sector.animate([0,1,-.3,.1,0].map((v,i)=>({transform:move(v),offset:[0,.17,.48,.75,1][i]})),{duration:310+125*p})
+  motion(sector.firstChild,[{filter:'brightness('+(1.45+p)+')'},{filter:'brightness(1)'}],320)
+  const angle=Math.atan2(h.ny,h.nx)
+  const squash=f=>'rotate('+angle+'rad) scale('+(1-f)+','+(1+f)+') rotate('+(-angle)+'rad)'
+  motion(ball.lastChild,[{transform:squash(.26*p)},{transform:squash(-.11*p)},{transform:'none'}],185)
+  if(p>.23)spray(224+h.x+h.nx*8,200+h.y+h.ny*8,Math.ceil(7*p),18+24*p)
+  if(now-lastTick>430&&h.i<steps-60){plScore(orbitValues[h.k],false,score,1);lastTick=now}
+ }
+ sectors.forEach(el=>{
+  el.getAnimations({subtree:true}).forEach(a=>a.cancel())
+  el.style.transform='';el.style.filter=''
+ })
+ sub.textContent='Вращение'
+ function frameSpin(now){
+  const end=frames.length-1
+  const t=Math.min(end,reduced.matches?(now-start<400?0:end):Math.max(0,(now-start)*.24))
+  const i=Math.floor(t),a=frames[i],b=frames[Math.min(end,i+1)]
+  const lerp=key=>a[key]+(b[key]-a[key])*(t-i)
+  const ring=lerp('ring'),degrees=ring*180/Math.PI
+  while(nextHit<hits.length&&hits[nextHit].i<=i){
+   const h=hits[nextHit++]
+   if(!reduced.matches&&i-h.i<14)collide(h,now)
+  }
+  wheel.setAttribute('transform','rotate('+degrees+')')
+  const speed=Math.abs(b.ring-a.ring)*240
+  const blend=Math.max(0,Math.min(1,(speed-.45)/2.35))
+  const compact=blend*blend*(3-2*blend)
+  texts.forEach((el,i)=>{
+   el.setAttribute('opacity',1-compact)
+   dots[i].setAttribute('opacity',compact)
+   if(compact===1)return
+   const [x,y]=polar(i*step,159)
+   el.setAttribute('transform','translate('+x+' '+y+') rotate('+(-degrees)+') scale('+(1-.55*compact)+')')
+  })
+  ball.setAttribute('transform','translate('+lerp('x')+' '+lerp('y')+')')
+  // The star field recoils with the rotor while the ball coasts.
+  const lock=steps/240-orbitCoast,u=Math.min(1,t/240/lock),elapsed=Math.max(0,t/240-lock)
+  if(!reduced.matches){
+   const decay=Math.exp(-elapsed*5)
+   skyRate=-peak*u*(1.6-.6*u)*decay
+   skyAngle=baseSky-peak*(lock*u*u*(.8-.2*u)+decay*Math.sin(elapsed*11)/11)
+  }
+  if(t<end){requestAnimationFrame(frameSpin);return}
+  orbitPhase=ring;orbitIndex=k
+  const winner=sectors[k]
+  winner.style.filter='brightness(2.5)'
+  const [x,y]=polar(k*step,7)
+  motion(winner,[{transform:'none'},{transform:'translate('+x+'px,'+y+'px)'},{transform:'none'}],540)
+  plScore(prize,true,score,1)
+  words(sub,'Выплата '+money(credit(prize)))
+  hit(ball,24,65);orbitWave(sectors,k);orbitHistory()
+  motion(ball.lastChild,[{transform:'scale(1.6)'},{transform:'scale(.87)'},{transform:'none'}],430)
+  live=false;$('#label').textContent='';update()
+  skyRate=0
+
+ }
+ launch()
+}
+
 act.onclick=()=>{
  menu()
  if(live)return mode===0?tick(true):finish(true)
  stake=+bet.value;bank=Math.round((bank-stake*(mode===1?count:1))*100)/100
+ if(mode===3){spinOrbit();return}
  if(mode===1){
   if(!balls){alternative=0;roundTotal=0;roundCost=0;landed=0;launched=0;$('#result').classList.remove('plScore');words($('#result'),'×'+count)}
   roundCost+=stake*count
