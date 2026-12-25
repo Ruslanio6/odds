@@ -185,6 +185,35 @@ footer .bar,footer .row{position:relative;top:32px}
 #grid .open svg{filter:drop-shadow(0 0 6px #fff4)}
 #grid button:enabled:hover i{background:white;box-shadow:0 0 12px #fff}
 @media(max-width:390px){.chip{font-size:11px;padding:0 6px;gap:4px}.readout span{font-size:12px}.variants button{padding:0 7px}}
+
+#gameTools.plinko{justify-content:flex-start;gap:6px}
+.plinko .choice{height:25px;transition:opacity .16s,transform .34s cubic-bezier(.22,.85,.3,1)}
+.plinko .choice:before{content:"";position:absolute;inset:0 auto 0 0;width:100%;border-radius:8px;background:#191919;transition:width .34s cubic-bezier(.22,.85,.3,1)}
+.plinko .chip{position:relative;background:transparent;transition:opacity .14s}
+#gameTools.plinko .choice .variants{left:0;right:auto;bottom:0;translate:none;background:none;box-shadow:none;padding:2px;gap:2px;width:max-content;height:25px}
+.plinko .variants button{height:21px;border-radius:6px;background:transparent;padding:0 10px}
+.plinko .variants button.chosen{background:#262626;color:#ddd}
+.plinko .choice.covered{opacity:0;visibility:hidden;pointer-events:none}
+.plinko .unfold{z-index:3;transform:translateX(var(--shift))}
+.plinko .unfold:before{width:var(--open)}
+.plinko .unfold .chip{opacity:0;pointer-events:none}
+@media(max-width:350px){#gameTools.plinko{gap:3px}.plinko .chip{padding:0 5px;gap:3px}}
+
+#plHistory{display:flex;flex:1;min-width:0;gap:12px;justify-content:flex-end;overflow:hidden;mask-image:linear-gradient(to right,transparent 6%,#000 max(1px,calc(100% - 43px)));font-variant-numeric:tabular-nums;height:25px;align-items:center;transition:opacity .2s}
+#plHistory span{flex:none;color:#999}
+#plHistory span:last-child{color:white;font-weight:600}
+#plHistory.covered{opacity:0}
+#gameTools.plinko .choice{flex:none}
+#detail .miss{display:inline;color:#999;font-size:inherit}
+#detail{white-space:nowrap}
+#result.plScore{display:inline-flex;align-items:center;justify-content:center;font-size:clamp(32px,9vw,43px);line-height:1.15;font-weight:600;position:relative;isolation:isolate}
+.plScore b{font-weight:inherit;width:.59em;overflow:hidden;mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.plScore b.point{width:.25em}
+.plScore b.times{font-size:.69em;color:#aaa;margin-left:.09em}
+.plScore i{font-style:normal;display:block}
+@media(max-width:420px){#gameTools.plinko .chip{padding:0 6px;gap:4px;font-size:11px}#plHistory{gap:8px;font-size:11px}}
+@media(max-width:350px){#gameTools.plinko .chip{padding:0 4px;gap:3px;font-size:10px}}
+#gameTools.plinko .variants{border-radius:8px;background:#191919}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
 <script>
@@ -339,9 +368,21 @@ function sizeSky(){
  ctx.setTransform(d,0,0,d,0,0)
  stars=Array.from({length:Math.min(540,Math.max(90,Math.round(innerWidth*innerHeight/3200)))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,z:.18+Math.random()**2,phase:Math.random()*6.28}))
 }
+let waves=[],kickLight=0
+function ripple(node,power){
+ if(reduced.matches)return
+ const box=node.getBoundingClientRect()
+ waves.push({x:box.left+box.width/2,y:box.top+box.height/2,start:performance.now(),power})
+ if(waves.length>6)waves.shift()
+ kickLight=Math.max(kickLight,power)
+}
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
- const goal=(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
+ if(mode===1){
+  waves=waves.filter(w=>now-w.start<850)
+  kickLight*=Math.exp(-dt*6)
+ }
+ const goal=mode===1?10+Math.min(24,balls*4)+kickLight*50:(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
  const age=Math.max(0,(now-recoilAt)/1500)
  if(age<.68){
   // Brief coast, reverse impulse and a smaller settling bounce.
@@ -360,6 +401,22 @@ function skyLoop(now){
  let {x,y}=star,len=Math.max(.12,(Math.abs(speed)-22)*z*.029)
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
+ if(mode===1){
+  let glow=0
+  for(const wave of waves){
+   const elapsed=(now-wave.start)/850
+   const distance=Math.hypot(x-wave.x,y-wave.y)
+   const envelope=(distance-elapsed*430)/56
+   const pulse=Math.exp(-envelope*envelope)*wave.power*(1-elapsed)
+   glow+=pulse
+   x+=(x-wave.x)*pulse*.044*z;y+=(y-wave.y)*pulse*.044*z
+  }
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha+glow*.85)
+  if(glow>.18&&z>.62){
+   const r=glow*z*4
+   ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke()
+  }
+ }
  ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.85,y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
@@ -407,7 +464,7 @@ function update(){
  extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
  if(mode===1){
   invalid=invalid||+bet.value*count>bank
-  if(!launched)$('#detail').textContent='Стоимость '+money(Math.max(0,+bet.value*count||0))
+  if(!launched)$('#detail').textContent=''
  }
  act.disabled=live?mode===2&&!opened.size:invalid
  let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать'][mode]
@@ -635,18 +692,46 @@ function tick(take=false){
  }else frame=requestAnimationFrame(()=>tick())
  update()
 }
+let alternative=0
 let rows=10,risk=1,count=1,slots=[],roundTotal=0,roundCost=0,launched=0,landed=0
 const extra=$('#gameTools')
+function plHistory(){
+ const strip=$('#plHistory')
+ strip.innerHTML=historyLog.filter(r=>r.mode===1).slice(-12).map(r=>'<span>'+r.x.toFixed(1)+'×</span>').join('')
+ motion(strip.lastChild,[{opacity:0,transform:'translateX(6px)'},{opacity:1,transform:'none'}],250)
+}
 function controls(){
- extra.hidden=!mode
+ extra.hidden=!mode;extra.classList.toggle("plinko",mode===1)
  if(!mode)return
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
  extra.innerHTML=mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Мин','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="progress"></span>'
+ if(mode===1){
+  extra.insertAdjacentHTML('beforeend','<div id="plHistory" aria-label="Последние результаты"></div>')
+  plHistory()
+ }
  extra.querySelectorAll('.chip').forEach(btn=>btn.onclick=()=>{
   let panel=btn.nextElementSibling,open=panel.hidden
+  if(mode===1){
+   if(!open){closeChoices();return}
+   closeChoices()
+   const wrap=btn.parentElement
+   const offset=wrap.offsetLeft
+   panel.hidden=false
+   wrap.style.setProperty('--open',panel.offsetWidth+'px')
+   wrap.style.setProperty('--shift',Math.min(0,extra.clientWidth-offset-panel.offsetWidth)+'px')
+   const left=Math.min(offset,extra.clientWidth-panel.offsetWidth)
+   extra.querySelectorAll('.choice,#plHistory').forEach(other=>{
+    if(other!==wrap&&other.offsetLeft<left+panel.offsetWidth+2&&other.offsetLeft+other.offsetWidth>left-2)other.classList.add('covered')
+   })
+   btn.setAttribute('aria-expanded',true)
+   wrap.classList.add('unfold')
+   extra.classList.add('picking')
+   Array.from(panel.children).forEach((item,i)=>motion(item,[{opacity:0,transform:'translateX(-5px)'},{opacity:1,transform:'none'}],215,50+i*26))
+   return
+  }
   closeChoices()
   if(open){panel.hidden=false;btn.setAttribute('aria-expanded',true);motion(panel,[{opacity:0,transform:'translateY(5px) scale(.94)'},{opacity:1,transform:'none'}],220)}
  })
@@ -654,32 +739,33 @@ function controls(){
   if(balls||live)return
   const v=+btn.dataset.val
   switch(btn.dataset.key){case 'risk':risk=v;break;case 'rows':rows=v;break;case 'count':count=v;break;case 'mines':mines=v;break}
-  show(mode)
+  if(mode===1){
+   btn.closest('.choice').querySelector('b').textContent=btn.textContent
+   btn.parentElement.querySelectorAll('button').forEach(other=>other.classList.toggle('chosen',btn===other))
+   closeChoices()
+   if(btn.dataset.key==='count'){launched=0;$('#result').classList.remove('plScore');words($('#result'),'×'+count)}
+   else board()
+   update()
+  }else show(mode)
  })
 }
 function closeChoices(){
+ extra.querySelectorAll('.covered').forEach(el=>el.classList.remove('covered'))
+ extra.classList.remove('picking')
+ extra.querySelectorAll('.unfold').forEach(el=>el.classList.remove('unfold'))
  extra.querySelectorAll('.variants').forEach(el=>{el.hidden=true;el.previousElementSibling.setAttribute('aria-expanded',false)})
 }
-document.addEventListener('pointerdown',e=>{if(!extra.contains(e.target))closeChoices()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#gameTools .choice'))closeChoices()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeChoices()})
-// Round from the centre out. Each pair absorbs the previous rounding error.
-// The two outer paths have weight one, so the total remains exactly 97%.
+// Symmetric payouts in tenths, edge to centre. Nearest attainable
+// binomial return to 97% with symmetric one-decimal multipliers.
 function multipliers(n,r){
- const mid=n/2,w=[1],out=[]
- for(let i=1;i<=mid;i++)w.push(w[i-1]*(n-i+1)/i)
- const growth=[1.32,1.94,3.1][r]
- let budget=97*2**n
- const unit=budget/w.reduce((s,a,i)=>s+a*(i===mid?1:2)*growth**(mid-i),0)
- let error=0
- for(let i=mid;i>=0;i--){
-  const weight=w[i]*(i===mid?1:2)
-  const exact=unit*growth**(mid-i)*weight+error
-  const cents=i?Math.round(exact/weight):budget/2
-  error=exact-cents*weight
-  budget-=cents*weight
-  out[i]=out[n-i]=cents/100
- }
- return out
+ const half={
+  8:[[21,17,12,9,7],[54,26,14,8,4],[140,45,14,5,2]],
+  10:[[25,18,15,12,9,6],[93,46,25,12,7,3],[320,104,34,11,3,1]],
+  12:[[30,25,18,15,12,8,6],[151,80,42,20,11,6,3],[716,230,74,25,8,2,1]]
+ }[n][r]
+ return half.concat(half.slice(0,-1).reverse()).map(v=>v/10)
 }
 function board(){
  launched=0
@@ -691,47 +777,159 @@ function board(){
  svg+='<circle id="p'+i+'-'+j+'" cx="'+x+'" cy="'+y+'" r="'+(3.6-rows*.06)+'" fill="#777"/>'
  }
  slots.forEach((v,i)=>{
- const x=224+(i-rows/2)*dx,b=18+Math.round(35*Math.abs(i-rows/2)/(rows/2))
- svg+='<g id="slot'+i+'"><rect x="'+(x-dx/2+1.4)+'" y="350" width="'+(dx-2.8)+'" height="31" rx="7" fill="rgb('+b+','+b+','+b+')" stroke="#ffffff14"/><text x="'+x+'" y="369" text-anchor="middle" font-weight="550" font-size="'+Math.min(12,(dx-5)/((String(v).length+1)*.56))+'" fill="#eee">'+v+'×</text></g>'
+ const x=224+(i-rows/2)*dx,w=dx-4,edge=Math.abs(i-rows/2)/(rows/2)
+ const label=v.toFixed(1)
+ svg+=`<g id="slot${i}" aria-label="${label}×"><rect x="${x-w/2}" y="350" width="${w}" height="32" rx="7" fill="#191919"/><path d="M${x-w*.26} 351h${w*.52}" stroke="#fff" stroke-opacity="${.12+.54*edge**2}" stroke-linecap="round" stroke-width="1.6"/><text x="${x}" y="370.5" text-anchor="middle" font-weight="550" font-size="${rows===12?10.5:12}" ${rows===12&&label.length>4?'textLength="23" lengthAdjust="spacingAndGlyphs"':''} fill="white" opacity="${.62+.38*edge}">${label}</text></g>`
  })
  stage.innerHTML='<div class="readout"><strong id="result">×'+count+'</strong><span id="detail"></span></div><svg viewBox="0 0 448 400">'+svg+'</svg>'
  stage.querySelectorAll('circle').forEach(el=>motion(el,[{opacity:0,transform:'translateY(-9px)'},{opacity:1,transform:'none'}],300,Number(el.getAttribute('cy'))*.65))
 }
-function drop(s,delay){
- const n=rows,dx=424/(n+1),dy=254/n,stepTime=1650/n
- const b=document.createElementNS('http://www.w3.org/2000/svg','circle')
- b.setAttribute('r',7);b.setAttribute('fill','url(#pearl)');b.style.filter='drop-shadow(0 0 5px #ffffff70)'
- b.style.transformBox='fill-box';b.style.transformOrigin='center'
- const path=[0]
- for(let i=0;i<n;i++)path.push(path[i]+Number(rnd()<.5))
+// Fixed-step, frictional circle contacts. Sample a matching flight for the
+// binomial outcome so changing the animation never changes the prize table.
+function simulate(n){
+ const dx=424/(n+1),dy=254/n,dt=1/240,gravity=1470
+ const points=[],hits=[],radius=7+3.6-n*.06
+ let x=224+Math.random()*12-6,y=77,vx=Math.random()*62-31,vy=20
+ for(let f=0;f<960;f++){
+  points.push(x,y)
+  vy+=gravity*dt;x+=vx*dt;y+=vy*dt
+  const row=Math.round((y-104)/dy)
+  if(row>=0&&row<n){
+   const j=Math.round((x-224)/dx+1+row/2)
+   const px=224+(j-1-row/2)*dx,py=104+row*dy
+   const a=x-px,b=y-py,d2=a*a+b*b
+   if(j>=0&&j<=row+2&&d2<radius*radius){
+    const d=Math.sqrt(d2)||.001,nx=a/d,ny=b/d,normal=vx*nx+vy*ny
+    x=px+nx*radius;y=py+ny*radius
+    if(normal<0){
+     const e=.44+Math.random()*.22,friction=.65+Math.random()*.16
+     vx=(vx-normal*nx)*friction-normal*nx*e
+     vy=(vy-normal*ny)*friction-normal*ny*e
+     if(normal< -14)hits.push({f,row,j,px,py,nx,ny,power:Math.min(1,-normal/300)})
+    }
+   }
+  }
+  // The sloped rails return wide rebounds to the board.
+  const edge=Math.min(211,(.91+Math.max(0,y-104)/dy*.5)*dx)
+  if(Math.abs(x-224)>edge){const sign=Math.sign(x-224);x=224+sign*edge;vx=-sign*Math.abs(vx)*.55}
+  if(y>=343){
+   const k=Math.round((x-224)/dx+n/2)
+   if(k<0||k>n||Math.abs(x-224-(k-n/2)*dx)>dx*.5-4||hits.length<4)return
+   points.push(x,343)
+   return {points,hits,k}
+  }
+ }
+}
+function plScore(value,final=false){
+ const node=$('#result')
+ const text=value.toFixed(1)+'×'
+ if(node.textContent===text&&!final)return
+ node.classList.add('plScore')
+ const old=node.textContent
+ node.innerHTML=Array.from(text,c=>'<b class="'+(c==='×'?'times':c==='.'?'point':'')+'"><i>'+c+'</i></b>').join('')
+ if(reduced.matches)return
+ node.getAnimations().forEach(a=>a.cancel())
+ Array.from(node.children).forEach((el,i)=>{
+  if(old[i]!==text[i]&&/\d/.test(text[i]))motion(el.firstChild,[{opacity:0,transform:'translateY(78%)'}, {opacity:1,transform:'translateY(-6%)'},{transform:'none'}],285,i*23)
+ })
+ const tilt=(Math.random()-.5)*5
+ node.animate([{transform:'scale(1.03,.86)'},{offset:.31,transform:'scale(1.12,1.14) rotate('+tilt+'deg)',textShadow:'0 0 15px #ffffff55'},{offset:.68,transform:'scale(.99,.965)'},{transform:'none',textShadow:'none'}],{duration:final?445:315,easing:'ease-out'})
+ if(final)ripple(node,.75)
+}
+function strike(h){
+ const pin=$('#p'+h.row+'-'+h.j)
+ if(reduced.matches)return
+ const ring=document.createElementNS('http://www.w3.org/2000/svg','circle')
+ ring.setAttribute('cx',h.px);ring.setAttribute('cy',h.py);ring.setAttribute('r',5)
+ ring.setAttribute('fill','none');ring.setAttribute('stroke','#eee')
+ ring.style.transformBox='fill-box';ring.style.transformOrigin='center'
+ pin.before(ring)
+ ring.animate([{opacity:.22+.5*h.power,transform:'scale(.7)'},{opacity:0,transform:'scale('+(1.7+h.power)+')'}],{duration:310,easing:'ease-out'}).finished.then(()=>ring.remove())
+ pin.style.transformBox='fill-box';pin.style.transformOrigin='center'
+ if(h.power>.65)ripple(pin,h.power*.43)
+ const push=2.5*h.power
+ motion(pin,[{fill:'#fff',transform:'translate('+(-h.nx*push)+'px,'+(-h.ny*push)+'px) scale(1.48)',filter:'drop-shadow(0 0 5px white)'},{fill:'#eee',transform:'scale(.91)'},{fill:'#777',transform:'none',filter:'none'}],410)
+ if(h.power>.68)spray(h.px,h.py,3,13)
+}
+function drop(s,delay,ghost=false){
+ const n=rows,dx=424/(n+1)
+ let k=0
+ for(let i=0;i<n;i++)k+=Number(rnd()<.5)
  const begin=performance.now()+delay
- let prev=-1
- function step(t){
- if(t<begin){requestAnimationFrame(step);return}
- if(!b.isConnected)$('#stage svg').append(b)
- const u=(t-begin)/stepTime-1,i=Math.max(0,Math.floor(u)),f=u-i
- if(i>=n){
- b.remove();balls--;landed++
- const k=path[n],v=slots[k],slot=$('#slot'+k)
- roundTotal=Math.round((roundTotal+credit(v,s))*100)/100
- spray(224+(k-n/2)*dx,350,v>=2?22:8,v>=2?46:23)
- motion(slot,[{transform:'translateY(5px)',filter:'brightness(3)'},{transform:'translateY(-2px)'},{transform:'none'}],390)
- words($('#result'),!balls&&launched>1?(roundTotal/roundCost).toFixed(2)+'×':v+'×')
- words($('#detail'),(balls?landed+' / '+launched+' · ':'')+(launched>1?'За серию ':'Выплата ')+money(roundTotal))
- if(!balls)$('#label').textContent=''
- update();return
+ function sample(){
+  for(let i=0;i<96;i++){
+   const flight=simulate(n)
+   if(flight?.k===k){play(flight);return}
+  }
+  requestAnimationFrame(sample)
  }
- const cx=224+dx*(path[i]-i/2),cy=104+i*dy
- if(i!==prev&&u>=0){
- prev=i;spray(cx,cy,3,14)
- motion(b,[{transform:'scale(1.23,.77)'},{transform:'scale(.92,1.12)'},{transform:'none'}],132)
- motion($('#p'+i+'-'+(path[i]+1)),[{fill:'#fff',stroke:'#ffffff77',strokeWidth:3},{fill:'#aaa',stroke:'#ffffff00',strokeWidth:16},{fill:'#777',stroke:'#ffffff00',strokeWidth:0}],420)
+ function play({points,hits}){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+  g.innerHTML='<path stroke="white" fill="none" opacity=".10" stroke-width="5" stroke-linecap="round"/><path stroke="white" fill="none" opacity=".33" stroke-width="8" stroke-linecap="round"/><circle r="7" fill="url(#pearl)" style="filter:drop-shadow(0 0 5px #fff6)"/>'
+  const [tail,core,b]=g.children
+  if(ghost){
+   b.setAttribute('fill','none');b.setAttribute('stroke','#eee');b.setAttribute('stroke-width','1.6')
+   b.style.filter='none';g.style.opacity='.58';core.setAttribute('stroke-width',2);tail.setAttribute('stroke-width',1)
+  }
+  b.style.transformBox='fill-box';b.style.transformOrigin='center'
+  let next=0,origin=Math.max(begin,performance.now())
+  function step(t){
+   if(t<origin){requestAnimationFrame(step);return}
+   if(!g.isConnected){const svg=$('#stage svg');if(ghost)svg.insertBefore(g,svg.children[1]);else svg.append(g)}
+   const frame=(t-origin)*.24,i=Math.floor(frame),f=frame-i
+   if(i+1>=points.length/2){
+    g.remove();balls--
+    const v=slots[k],slot=$('#slot'+k)
+    if(ghost){
+     alternative=Math.round((alternative+s*v)*100)/100
+     motion(slot.firstChild,[{stroke:'#bbb',strokeWidth:1.5},{stroke:'#ffffff14',strokeWidth:1}],470)
+    }else{
+    landed++
+    roundTotal=Math.round((roundTotal+credit(v,s))*100)/100
+    plHistory()
+    spray(points[points.length-2],350,v>=2?20:9,v>=2?45:22)
+    motion(slot,[{transform:'translateY(4px)'},{transform:'translateY(-3px)'},{transform:'none'}],410)
+    motion(slot.firstChild,[{fill:'#ddd'},{fill:'#555',offset:.42},{fill:'#191919'}],620)
+    ripple(slot,.85+Math.min(.6,v*.18))
+    if(landed<launched)plScore(v)
+    }
+    if(!ghost&&landed===launched)plScore(Math.round(roundTotal*10/roundCost+1e-9)/10,true)
+    if(landed){
+     const detail=$('#detail')
+     const paid='Выплата '+money(roundTotal)
+     if(detail.textContent!==paid)words(detail,paid)
+     const missed=Math.round((alternative-roundTotal)*100)/100
+     if(!balls&&missed>0){
+      const diff=document.createElement('span')
+      diff.className='miss';diff.textContent=' · Упустили '+money(missed)
+      detail.append(diff)
+      motion(diff,[{opacity:0},{opacity:1}],280)
+     }
+    }
+    if(!balls)$('#label').textContent=''
+    update();return
+   }
+   while(next<hits.length&&hits[next].f<=i){
+    const h=hits[next++]
+    if(!ghost)strike(h)
+    const a=Math.atan2(h.ny,h.nx)
+    motion(b,[{transform:'rotate('+a+'rad) scale(.79,1.16)'},{transform:'rotate('+a+'rad) scale(1.07,.94)'},{transform:'none'}],128)
+   }
+   const x=points[2*i]*(1-f)+points[2*i+2]*f,y=points[2*i+1]*(1-f)+points[2*i+3]*f
+   b.setAttribute('cx',x);b.setAttribute('cy',y)
+   if(!reduced.matches){
+    let d='M'+x+' '+y
+    for(let j=i;j>=Math.max(0,i-19);j-=2){
+     d+='L'+points[j*2]+' '+points[j*2+1]
+     if(j===i-8||(i<8&&j<2))core.setAttribute('d',d)
+    }
+    tail.setAttribute('d',d)
+   }
+   requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
  }
- b.setAttribute('cx',cx+dx*Math.max(0,f)*(path[i+1]-path[i]-.5))
- b.setAttribute('cy',u<0?78+16*(1+u)**2:cy-10+dy*(f-2.8*f*(1-f)))
- requestAnimationFrame(step)
- }
- requestAnimationFrame(step)
+ sample()
 }
 function grid(){
  stage.innerHTML='<div class="readout"><strong id="result">1.00×</strong><span id="detail">Первая клетка '+mineX(.97,0,mines).toFixed(2)+'×</span></div><div id="grid">'+Array.from({length:25},(_,i)=>'<button disabled aria-label="Клетка '+(i+1)+'" onclick="pick('+i+')"><i></i></button>').join('')+'</div>'
@@ -771,11 +969,11 @@ act.onclick=()=>{
  if(live)return mode===0?tick(true):finish(true)
  stake=+bet.value;bank=Math.round((bank-stake*(mode===1?count:1))*100)/100
  if(mode===1){
-  if(!balls){roundTotal=0;roundCost=0;landed=0;launched=0;words($('#result'),'×'+count)}
+  if(!balls){alternative=0;roundTotal=0;roundCost=0;landed=0;launched=0;$('#result').classList.remove('plScore');words($('#result'),'×'+count)}
   roundCost+=stake*count
-  balls+=count;launched+=count
-  words($('#detail'),landed+' / '+launched+' · В полёте '+balls)
-  for(let i=0;i<count;i++)drop(stake,i*180)
+  balls+=2*count;launched+=count
+  if(!landed)$('#detail').textContent=''
+  for(let i=0;i<count;i++){drop(stake,i*215);drop(stake,i*215+108,true)}
   update();return
  }
  live=true;ratio=1
