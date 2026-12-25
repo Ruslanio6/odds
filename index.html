@@ -164,11 +164,32 @@ main{position:relative}
 #missed:before{content:' · ';color:#626262}
 @media(max-width:380px){#status{font-size:12px}}
 footer .bar,footer .row{position:relative;top:32px}
+
+#gameTools{height:39px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #ffffff12;display:flex;justify-content:space-between;align-items:center;position:relative;z-index:4;font-size:12px;color:#999}
+#gameTools[hidden],.variants[hidden]{display:none}
+.choice{position:relative}
+.chip,.variants button{font-size:12px;font-weight:500;padding:0 10px;height:25px;border-radius:8px;background:#191919;color:#999;gap:6px}
+.chip b{color:#ddd;font-weight:500}
+.variants{display:flex;gap:2px;padding:3px;background:#191919;border-radius:10px;position:absolute;left:0;bottom:33px;box-shadow:0 4px 16px #0008}
+.choice:nth-child(2) .variants{left:50%;translate:-50%}
+.choice:nth-child(3) .variants{left:auto;right:0}
+.variants .chosen{background:#303030;color:#eee}
+.chip:disabled{opacity:.62}
+.readout{position:absolute;top:1%;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
+.readout strong,.readout span{display:block}
+.readout strong{font-size:clamp(32px,9vw,42px);line-height:1.12;letter-spacing:-.045em;font-weight:600}
+.readout span{color:#aaa;font-size:13px;margin-top:4px}
+#stage #grid{position:absolute;bottom:2%;height:77%;width:auto;aspect-ratio:1;gap:6px;grid-template-rows:repeat(5,1fr)}
+#grid button{min-width:0;min-height:0;background:linear-gradient(150deg,#252525,#1a1a1a);box-shadow:inset 0 1px #ffffff10,inset 0 -2px #ffffff05}
+#grid button.open{background:#141414;box-shadow:none}
+#grid .open svg{filter:drop-shadow(0 0 6px #fff4)}
+#grid button:enabled:hover i{background:white;box-shadow:0 0 12px #fff}
+@media(max-width:390px){.chip{font-size:11px;padding:0 6px;gap:4px}.readout span{font-size:12px}.variants button{padding:0 7px}}
 </style>
-<canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
+<canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
 <script>
 const $=s=>document.querySelector(s),stage=$('#stage'),bet=$('.field input'),act=$('#action'),fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2}),rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296
-const payouts=[10.68,5,2,1,.8,.46,.8,1,2,5,10.68],crashPoint=u=>Math.max(1,.97/(1-u)),mineX=(x,k,m)=>x*(25-k)/(25-k-m)
+const crashPoint=u=>Math.max(1,.97/(1-u)),mineX=(x,k,m)=>x*(25-k)/(25-k-m)
 let bank=1000,mode=0,stake=0,live=false,balls=0,mines=3,opened,hidden,ratio,start,limit,frame,historyLog=[]
 const icons=['M2 10L22 2l-8 20-3-9zM11 13L22 2','M12 4h.1M8 11h.1M16 11h.1M4 18h.1M12 18h.1M20 18h.1','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z']
 $('nav').innerHTML=['Crash','Plinko','Mines'].map((name,i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
@@ -342,7 +363,7 @@ function skyLoop(now){
  ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.85,y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
- if(!mode&&!reduced.matches)skyFrame=requestAnimationFrame(skyLoop)
+ if(!reduced.matches)skyFrame=requestAnimationFrame(skyLoop)
 }
 sizeSky()
 window.addEventListener('resize',sizeSky)
@@ -383,9 +404,14 @@ function update(){
  let invalid=!(+bet.value>=1&&Number.isInteger(+bet.value)&&+bet.value<=bank)
  for(let e of [bet,$('#half'),$('#twice')])e.disabled=live
  $('#reset').disabled=live||balls>0
- if($('select'))$('select').disabled=live
+ extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
+ if(mode===1){
+  invalid=invalid||+bet.value*count>bank
+  if(!launched)$('#detail').textContent='Стоимость '+money(Math.max(0,+bet.value*count||0))
+ }
  act.disabled=live?mode===2&&!opened.size:invalid
  let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать'][mode]
+ if(mode===1&&count>1)caption=invalid?(+bet.value*count>bank?'Мало монет':'Укажи ставку'):'Бросить '+count+' · '+fmt(+bet.value*count)
  if(live){
   if(!$('#amount'))act.innerHTML='<span class="take">Забрать</span><span id="amount"></span>'
   let val=(Math.floor(stake*ratio*100+1e-7)/100).toFixed(2).replace('.',',')
@@ -422,10 +448,10 @@ function show(i){
  cancelAnimationFrame(follow);follow=0;finishFlight()
  if(live||balls){if(i!==mode){const label=$('#label');if(!label.firstChild)label.append(document.createTextNode(''));label.firstChild.textContent=balls?'Шары ещё летят ':'Заверши раунд '}return}
  let direction=Math.sign(i-mode);mode=i;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j===i))
- $('#label').innerHTML=i===2?'Мин <select aria-label="Количество мин" onchange="mines=+this.value;show(2)">'+[1,3,5,10,15].map(n=>'<option '+(n===mines?'selected':'')+'>'+n+'</option>').join('')+'</select>':''
- tools.hidden=!!i;recent();menu()
- cancelAnimationFrame(skyFrame);sky.style.opacity=i?0:1
- if(!i)skyLoop(performance.now())
+ $('#label').textContent=''
+ tools.hidden=!!i;recent();menu();controls()
+ cancelAnimationFrame(skyFrame);sky.style.opacity=1
+ skyLoop(performance.now())
  ;[plane,board,grid][i]();update();slide(i)
  if(direction)motion(stage,[{opacity:.1,transform:'translateX('+direction*22+'px) scale(.96)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],360)
 }
@@ -609,52 +635,149 @@ function tick(take=false){
  }else frame=requestAnimationFrame(()=>tick())
  update()
 }
-function board(){
- let html=''
- for(let i=0;i<10;i++)for(let j=0;j<i+3;j++)html+='<circle id="p'+i+'-'+j+'" cx="'+(224+(j-1-i/2)*38)+'" cy="'+(40+i*32)+'" r="3.4" fill="#686868"/>'
- payouts.forEach((v,i)=>{let x=34+i*38;html+='<g id="slot'+i+'"><rect x="'+(x-18)+'" y="351" width="36" height="31" rx="7" fill="hsl(0 0% '+(12+Math.abs(i-5)*5)+'%)"/><text x="'+x+'" y="370" text-anchor="middle" font-size="10" fill="white">'+v+'×</text></g>'})
- stage.innerHTML='<svg viewBox="0 0 448 400"><defs><radialGradient id="pearl" cx=".34" cy=".22" r=".84"><stop stop-color="#fff"/><stop offset=".55" stop-color="#eee"/><stop offset="1" stop-color="#888"/></radialGradient></defs>'+html+'</svg><div id="notice"></div>'
- stage.querySelectorAll('circle').forEach(el=>motion(el,[{opacity:0,transform:'translateY(-9px)'},{opacity:1,transform:'none'}],300,Number(el.getAttribute('cy'))*.7))
+let rows=10,risk=1,count=1,slots=[],roundTotal=0,roundCost=0,launched=0,landed=0
+const extra=$('#gameTools')
+function controls(){
+ extra.hidden=!mode
+ if(!mode)return
+ function options(title,key,items,value){
+  return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
+ }
+ extra.innerHTML=mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ options('Мин','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="progress"></span>'
+ extra.querySelectorAll('.chip').forEach(btn=>btn.onclick=()=>{
+  let panel=btn.nextElementSibling,open=panel.hidden
+  closeChoices()
+  if(open){panel.hidden=false;btn.setAttribute('aria-expanded',true);motion(panel,[{opacity:0,transform:'translateY(5px) scale(.94)'},{opacity:1,transform:'none'}],220)}
+ })
+ extra.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{
+  if(balls||live)return
+  const v=+btn.dataset.val
+  switch(btn.dataset.key){case 'risk':risk=v;break;case 'rows':rows=v;break;case 'count':count=v;break;case 'mines':mines=v;break}
+  show(mode)
+ })
 }
-function drop(s){
- balls++;let b=document.createElementNS('http://www.w3.org/2000/svg','circle');b.setAttribute('r',7);b.setAttribute('fill','url(#pearl)');b.style.filter='drop-shadow(0 0 6px #ffffff44)';$('#stage svg').append(b)
- let path=[0];for(let i=0;i<10;i++)path.push(path[i]+Number(rnd()<.5))
- let begin=performance.now(),prev=-1
- function step(t){
- let u=(t-begin)/165-1,i=Math.max(0,Math.floor(u)),f=u-i
- if(i>=10){b.remove();balls--;let n=path[10],v=payouts[n];spray(34+n*38,351,13,39);$('#slot'+n).animate([{transform:'translateY(5px)',filter:'brightness(2)'},{transform:'none'}],300);words($('#notice'),v+'×  ·  +'+fmt(credit(v,s)));$('#label').textContent='';update();return}
- if(i!==prev&&u>=0){prev=i;spray(224+38*(path[i]-i/2),40+32*i,4,18)
+function closeChoices(){
+ extra.querySelectorAll('.variants').forEach(el=>{el.hidden=true;el.previousElementSibling.setAttribute('aria-expanded',false)})
+}
+document.addEventListener('pointerdown',e=>{if(!extra.contains(e.target))closeChoices()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeChoices()})
+// Round from the centre out. Each pair absorbs the previous rounding error.
+// The two outer paths have weight one, so the total remains exactly 97%.
+function multipliers(n,r){
+ const mid=n/2,w=[1],out=[]
+ for(let i=1;i<=mid;i++)w.push(w[i-1]*(n-i+1)/i)
+ const growth=[1.32,1.94,3.1][r]
+ let budget=97*2**n
+ const unit=budget/w.reduce((s,a,i)=>s+a*(i===mid?1:2)*growth**(mid-i),0)
+ let error=0
+ for(let i=mid;i>=0;i--){
+  const weight=w[i]*(i===mid?1:2)
+  const exact=unit*growth**(mid-i)*weight+error
+  const cents=i?Math.round(exact/weight):budget/2
+  error=exact-cents*weight
+  budget-=cents*weight
+  out[i]=out[n-i]=cents/100
+ }
+ return out
+}
+function board(){
+ launched=0
+ slots=multipliers(rows,risk)
+ const dx=424/(rows+1),dy=254/rows
+ let svg='<defs><radialGradient id="pearl" cx=".35" cy=".25" r=".78"><stop stop-color="white"/><stop offset=".65" stop-color="#eee"/><stop offset="1" stop-color="#909090"/></radialGradient></defs>'
+ for(let i=0;i<rows;i++)for(let j=0;j<i+3;j++){
+ let x=224+(j-1-i/2)*dx,y=104+i*dy
+ svg+='<circle id="p'+i+'-'+j+'" cx="'+x+'" cy="'+y+'" r="'+(3.6-rows*.06)+'" fill="#777"/>'
+ }
+ slots.forEach((v,i)=>{
+ const x=224+(i-rows/2)*dx,b=18+Math.round(35*Math.abs(i-rows/2)/(rows/2))
+ svg+='<g id="slot'+i+'"><rect x="'+(x-dx/2+1.4)+'" y="350" width="'+(dx-2.8)+'" height="31" rx="7" fill="rgb('+b+','+b+','+b+')" stroke="#ffffff14"/><text x="'+x+'" y="369" text-anchor="middle" font-weight="550" font-size="'+Math.min(12,(dx-5)/((String(v).length+1)*.56))+'" fill="#eee">'+v+'×</text></g>'
+ })
+ stage.innerHTML='<div class="readout"><strong id="result">×'+count+'</strong><span id="detail"></span></div><svg viewBox="0 0 448 400">'+svg+'</svg>'
+ stage.querySelectorAll('circle').forEach(el=>motion(el,[{opacity:0,transform:'translateY(-9px)'},{opacity:1,transform:'none'}],300,Number(el.getAttribute('cy'))*.65))
+}
+function drop(s,delay){
+ const n=rows,dx=424/(n+1),dy=254/n,stepTime=1650/n
+ const b=document.createElementNS('http://www.w3.org/2000/svg','circle')
+ b.setAttribute('r',7);b.setAttribute('fill','url(#pearl)');b.style.filter='drop-shadow(0 0 5px #ffffff70)'
  b.style.transformBox='fill-box';b.style.transformOrigin='center'
- motion(b,[{transform:'scale(1.25,.72)'},{transform:'scale(.92,1.12)'},{transform:'none'}],142)
- $('#p'+i+'-'+(path[i]+1)).animate([{fill:'#fff',stroke:'#ffffff55',strokeWidth:8},{fill:'#686868',stroke:'#ffffff00',strokeWidth:0}],340)}
- b.setAttribute('cx',224+38*(path[i]-i/2+Math.max(0,f)*(path[i+1]-path[i]-.5)));b.setAttribute('cy',u<0?30*(1+u)**2:30+32*i+32*f-87*f*(1-f));requestAnimationFrame(step)
- }requestAnimationFrame(step)
+ const path=[0]
+ for(let i=0;i<n;i++)path.push(path[i]+Number(rnd()<.5))
+ const begin=performance.now()+delay
+ let prev=-1
+ function step(t){
+ if(t<begin){requestAnimationFrame(step);return}
+ if(!b.isConnected)$('#stage svg').append(b)
+ const u=(t-begin)/stepTime-1,i=Math.max(0,Math.floor(u)),f=u-i
+ if(i>=n){
+ b.remove();balls--;landed++
+ const k=path[n],v=slots[k],slot=$('#slot'+k)
+ roundTotal=Math.round((roundTotal+credit(v,s))*100)/100
+ spray(224+(k-n/2)*dx,350,v>=2?22:8,v>=2?46:23)
+ motion(slot,[{transform:'translateY(5px)',filter:'brightness(3)'},{transform:'translateY(-2px)'},{transform:'none'}],390)
+ words($('#result'),!balls&&launched>1?(roundTotal/roundCost).toFixed(2)+'×':v+'×')
+ words($('#detail'),(balls?landed+' / '+launched+' · ':'')+(launched>1?'За серию ':'Выплата ')+money(roundTotal))
+ if(!balls)$('#label').textContent=''
+ update();return
+ }
+ const cx=224+dx*(path[i]-i/2),cy=104+i*dy
+ if(i!==prev&&u>=0){
+ prev=i;spray(cx,cy,3,14)
+ motion(b,[{transform:'scale(1.23,.77)'},{transform:'scale(.92,1.12)'},{transform:'none'}],132)
+ motion($('#p'+i+'-'+(path[i]+1)),[{fill:'#fff',stroke:'#ffffff77',strokeWidth:3},{fill:'#aaa',stroke:'#ffffff00',strokeWidth:16},{fill:'#777',stroke:'#ffffff00',strokeWidth:0}],420)
+ }
+ b.setAttribute('cx',cx+dx*Math.max(0,f)*(path[i+1]-path[i]-.5))
+ b.setAttribute('cy',u<0?78+16*(1+u)**2:cy-10+dy*(f-2.8*f*(1-f)))
+ requestAnimationFrame(step)
+ }
+ requestAnimationFrame(step)
 }
 function grid(){
- stage.innerHTML='<div id="grid">'+Array.from({length:25},(_,i)=>'<button disabled aria-label="Клетка '+(i+1)+'" onclick="pick('+i+')"><i></i></button>').join('')+'</div><div id="notice"></div>'
+ stage.innerHTML='<div class="readout"><strong id="result">1.00×</strong><span id="detail">Первая клетка '+mineX(.97,0,mines).toFixed(2)+'×</span></div><div id="grid">'+Array.from({length:25},(_,i)=>'<button disabled aria-label="Клетка '+(i+1)+'" onclick="pick('+i+')"><i></i></button>').join('')+'</div>'
+ $('#progress').textContent='Безопасных клеток · '+(25-mines)
 }
 function reveal(i,delay=0){
- let el=$('#grid').children[i];el.disabled=true;el.className='open';el.innerHTML='<svg viewBox="0 0 40 40">'+(hidden.has(i)?'<path d="M20 2v36M2 20h36M7 7l26 26M7 33L33 7" stroke="#8e8e8e" stroke-width="4"/><circle cx="20" cy="20" r="13" fill="#aaa"/><circle cx="16" cy="15" r="4" fill="#dadada"/>':'<path fill="#ccc" d="M1 15L10 5H30L39 15 20 37Z"/><path fill="#dedede" d="M1 15L10 5H30L39 15Z"/><path fill="#c2c2c2" d="M11 15L20 5 29 15 20 37Z"/><path fill="#919191" d="M29 15H39L20 37Z"/>')+'</svg>'
+ let el=$('#grid').children[i]
+ el.disabled=true;el.className='open'
+ el.innerHTML='<svg viewBox="0 0 40 40">'+(hidden.has(i)?'<circle cx="20" cy="20" r="15" fill="#222" stroke="#777"/><path d="M14 14L26 26M14 26L26 14" stroke="#eee" stroke-width="2.8" stroke-linecap="round"/>':'<path fill="#fff" d="M20 1Q22 18 39 20Q22 22 20 39Q18 22 1 20Q18 18 20 1"/>')+'</svg>'
  motion(el,[{transform:'scale(.79) rotateX(48deg)'},{transform:'scale(1.06) rotateX(-7deg)'},{transform:'none'}],390,delay)
  motion(el.firstChild,[{transform:'scale(.15) rotate(-25deg)',opacity:0},{transform:'scale(1.16) rotate(5deg)',opacity:1},{transform:'none'}],470,delay)
 }
 function pick(i){
  if(!live||opened.has(i))return
- hit($("#grid").children[i],hidden.has(i)?32:15,hidden.has(i)?95:50);reveal(i);if(hidden.has(i))return finish(false)
+ const cell=$('#grid').children[i]
+ hit(cell,hidden.has(i)?30:12,hidden.has(i)?80:40);reveal(i)
+ if(hidden.has(i))return finish(false,i)
  ratio=mineX(ratio,opened.size,mines);opened.add(i)
- if(opened.size===25-mines)return finish(true)
- words($('#notice'),ratio.toFixed(2)+'×  ·  Следующая '+mineX(ratio,opened.size,mines).toFixed(2)+'×');update()
+ words($('#result'),ratio.toFixed(2)+'×')
+ $('#progress').textContent='Открыто '+opened.size+' / '+(25-mines)
+ if(opened.size===25-mines)return finish(true,i)
+ words($('#detail'),'Следующая клетка '+mineX(ratio,opened.size,mines).toFixed(2)+'×');update()
 }
-function finish(win){
+function finish(win,origin=12){
  live=false;let amount=credit(win?ratio:0)
- for(let i=0;i<25;i++){let el=$('#grid').children[i];if(!el.disabled){reveal(i,18*(Math.floor(i/5)+i%5));el.style.opacity=.3}}
- words($('#notice'),win?'Забрано '+fmt(amount):'Мина · −'+stake);if(!win)pulse($('#grid'),.96);$('#label').firstChild.textContent='Мин ';update()
+ for(let i=0;i<25;i++){
+ let el=$('#grid').children[i]
+ if(!el.disabled){reveal(i,50*Math.hypot(i%5-origin%5,Math.floor(i/5)-Math.floor(origin/5)));el.style.opacity=.28}
+ }
+ if(!win){words($('#result'),'0.00×');pulse($('#grid'),.96)}
+ else hit($('#result'),18,63)
+ words($('#detail'),win?'Забрано '+money(amount):'Мина · −'+money(stake))
+ $('#label').textContent='';update()
 }
 act.onclick=()=>{
  menu()
  if(live)return mode===0?tick(true):finish(true)
- stake=+bet.value;bank=Math.round((bank-stake)*100)/100
- if(mode===1){drop(stake);update();return}
+ stake=+bet.value;bank=Math.round((bank-stake*(mode===1?count:1))*100)/100
+ if(mode===1){
+  if(!balls){roundTotal=0;roundCost=0;landed=0;launched=0;words($('#result'),'×'+count)}
+  roundCost+=stake*count
+  balls+=count;launched+=count
+  words($('#detail'),landed+' / '+launched+' · В полёте '+balls)
+  for(let i=0;i<count;i++)drop(stake,i*180)
+  update();return
+ }
  live=true;ratio=1
  if(!mode){cancelAnimationFrame(follow);follow=0;finishFlight();
  plane()
@@ -666,7 +789,7 @@ act.onclick=()=>{
  grid();hidden=new Set();opened=new Set();ratio=.97
  while(hidden.size<mines)hidden.add(Math.floor(rnd()*25))
  for(let el of $('#grid').children){el.disabled=false;motion(el,[{transform:"scale(.84)",opacity:.35},{transform:"none",opacity:1}],310,12*Array.from(el.parentNode.children).indexOf(el))}
- $('#notice').textContent='Первая клетка '+mineX(ratio,0,mines).toFixed(2)+'×';update()
+ $('#progress').textContent='Открыто 0 / '+(25-mines);update()
 }
 show(0)
 </script></html>
