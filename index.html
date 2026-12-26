@@ -253,16 +253,50 @@ nav button[hidden]{display:none}
 #orbBall circle{transform-box:fill-box;transform-origin:center}
 .orbitScore strong{display:flex;align-items:center;justify-content:center;width:6ch;text-align:center;line-height:1.15;font-variant-numeric:tabular-nums}
 @media(max-width:360px){#orbitPast{font-size:11px;gap:8px}.orbitScore span{font-size:11px}}
+#tower{width:100%;height:100%;position:absolute;object-fit:contain;mask-image:linear-gradient(transparent 20%,#000 28%,#000 94%,transparent)}
+#collectFloor{display:none}
+.row.deciding .field{display:none}
+.row.deciding #collectFloor{display:flex;flex:1;background:#252525;height:52px;border-radius:15px;font-weight:550;color:#eee}
+.row.deciding :is(#collectFloor,#action){font-size:clamp(12px,3.35vw,14px);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 3px;letter-spacing:-.025em}
+#collectFloor:disabled{opacity:.55}
+#towerActions{position:absolute;inset:0;pointer-events:none;z-index:2}
+#towerActions button{position:absolute;top:50%;left:50%;translate:-50% -50%;pointer-events:auto;padding:0;gap:6px;color:#fff;white-space:nowrap;font-size:12px;letter-spacing:-.02em;font-weight:550;font-variant-numeric:tabular-nums;transition:none}
+#towerActions button[hidden]{display:none}
+#towerActions button{--edge:9px;flex-flow:row nowrap;justify-content:space-between;padding:0 var(--edge) 0 var(--inset);gap:3px}
+#towerActions button b{position:relative;flex:none;line-height:1.2}
+#towerActions button span{flex:none;transform-origin:right center}
+#towerActions.exiting button{pointer-events:none}
+#towerActions button span{display:flex;align-items:center;gap:3px;background:#ffffff17;border-radius:7px;padding:5px 7px;color:#eee;font-size:11px;transition:background .18s,color .18s}
+#towerActions button:enabled:not([aria-pressed=true]):hover span{background:#ffffff2a}
+#towerActions button[aria-pressed=true] span{background:#eaeaea;color:#161616}
+@media(prefers-reduced-motion:no-preference){
+ #boostFloor[aria-pressed=true] span{animation:riskOn .46s ease-out}
+ #boostFloor[aria-pressed=true] b{animation:riskValue .42s .215s ease-out}
+}
+@keyframes riskOn{
+ 0%{box-shadow:0 0 0 #fff0}
+ 24%{background:#fff;box-shadow:0 0 8px #fff7,0 0 22px #fff4}
+ 100%{box-shadow:0 0 18px #fff0}
+}
+@keyframes riskValue{
+ 0%,100%{text-shadow:0 0 0 #fff0;scale:1}
+ 42%{color:white;text-shadow:0 0 7px #fffa;scale:1.12}
+}
+#towerActions button.saved span{background:none;color:#ddd;padding:0}
+#towerActions button b{font-weight:inherit}
+#towerActions button span{box-sizing:border-box;height:var(--tagHeight);padding-block:0}
+#towerActions #towerActions button:before{content:'';position:absolute;inset:-4px 0}
 </style>
-<canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="action"></button></div></footer></main>
+<canvas id="sky" aria-hidden="true"></canvas><main><nav></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="towerTake()"></button><button id="action"></button></div></footer></main>
 <script>
 const $=s=>document.querySelector(s),stage=$('#stage'),bet=$('.field input'),act=$('#action'),fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2}),rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296
 const crashPoint=u=>Math.max(1,.97/(1-u)),mineX=(x,k,m)=>x*(25-k)/(25-k-m)
 let bank=1000,mode=0,stake=0,live=false,balls=0,mines=3,opened,hidden,ratio,start,limit,frame,historyLog=[]
 const icons=['M2 10L22 2l-8 20-3-9zM11 13L22 2','M12 4h.1M8 11h.1M16 11h.1M4 18h.1M12 18h.1M20 18h.1','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z']
 icons.push('M21 12a9 9 0 1 1-9-9M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
+icons.push('M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z')
 let firstTab=0
-const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit]]
+const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers]]
 $('nav').innerHTML=games.map(([name],i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function motion(el,frames,duration=400,delay=0){
@@ -418,26 +452,36 @@ function ripple(node,power){
  if(waves.length>6)waves.shift()
  kickLight=Math.max(kickLight,power)
 }
+function towerSkySpeed(){
+ if(!live||reduced.matches)return 10
+ const n=tower.level
+ if(tower.broken)return 10+60*n*Math.exp(-tower.elapsed*7)
+ const lift=tower.age-tower.liftAt
+ const rush=lift<1.1?lift*8*Math.exp(1-lift*8):0
+ return 22+28*n+(410+105*n)*rush
+}
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
- if(mode===1||mode===2){
+ if(mode===1||mode===2||mode===4){
   waves=waves.filter(w=>now-w.start<850)
   kickLight*=Math.exp(-dt*6)
  }
- const goal=mode===2?10+kickLight*65:mode===1?10+Math.min(24,balls*4)+kickLight*50:(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
+ const goal=mode===4?towerSkySpeed():mode===2?10+kickLight*65:mode===1?10+Math.min(24,balls*4)+kickLight*50:(live||follow)&&!mode?94+285*Math.log(Math.max(1,flightValue)):10
  const age=Math.max(0,(now-recoilAt)/1500)
- if(age<.68){
+ if(mode===4)speed+=(goal-speed)*(1-Math.exp(-dt*12))
+ else if(age<.68){
   // Brief coast, reverse impulse and a smaller settling bounce.
   speed=10+Math.exp(-7.6*age)/1.5*((impactSpeed-10)*Math.cos(20*age)-(225+impactSpeed*.38)*Math.sin(20*age))
  }else speed+=(goal-speed)*(1-Math.exp(-dt*6))
  ctx.clearRect(0,0,innerWidth,innerHeight)
  ctx.lineCap='round';ctx.strokeStyle='#fff'
+ const rush=mode===4?towerStarWarp(now):null
  const rect=mode===3?stage.getBoundingClientRect():null
  if(rect){ctx.save();ctx.beginPath();ctx.rect(0,0,innerWidth,innerHeight);ctx.clip()}
  for(let star of stars){
  let {z,phase}=star
  let delta=speed*z*dt
- star.x-=delta*.85;star.y+=delta*.53
+ if(mode===4)star.y+=delta*(.4+z*.8);else{star.x-=delta*.85;star.y+=delta*.53}
  if(star.x>innerWidth+20)star.x=-15
  if(star.y< -20)star.y=innerHeight+15
  if(star.x< -20){star.x=innerWidth+15;star.y=Math.random()*innerHeight}
@@ -459,7 +503,19 @@ function skyLoop(now){
  }
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
- if(mode===1||mode===2){
+ let streakX=0,streakY=0
+ if(rush){
+  const dx=x-rush.x,dy=y-rush.y,d=Math.max(1,Math.hypot(dx,dy))
+  const weight=z*Math.exp(-d/460)
+  const local=rush.time-Math.min(.16,d*.00048)
+  const lift=local<0?0:local*12*Math.exp(1-local*12)
+  const offset=(lift*35-rush.pull*15)*weight/d
+  x+=dx*offset;y+=dy*offset
+  const trail=lift*lift*weight*14/d
+  streakX=dx*trail;streakY=dy*trail
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha*(1-rush.pull*.48)+lift*(.38+.43*z))
+ }
+ if(mode===1||mode===2||mode===4){
   let glow=0
   for(const wave of waves){
    const elapsed=(now-wave.start)/850
@@ -475,7 +531,7 @@ function skyLoop(now){
    ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke()
   }
  }
- ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.85,y-len*.53);ctx.stroke()
+ ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(mode===4?x-streakX:x+len*.85,mode===4?y-len-streakY:y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
  if(rect)ctx.restore()
@@ -537,8 +593,20 @@ function update(){
   invalid=invalid||+bet.value*count>bank
   if(!launched)$('#detail').textContent=''
  }
+ const decision=mode===4&&live&&tower.level>0&&tower.paid===null&&!tower.broken
+ if(mode===4)towerChips(tower,decision)
+ act.parentElement.classList.toggle('deciding',decision)
+ if(mode===4&&live){
+  const ready=decision&&tower.ready
+  const take=$('#collectFloor')
+  take.disabled=!ready
+  take.textContent='Забрать '+money(towerAmount(tower))
+  act.disabled=!ready
+  act.textContent=tower.broken?'Обрушение':tower.paid!==null?'Забрали '+money(tower.paid):ready?'Ещё этаж '+tower.offer.value.toFixed(2)+'×':'Строим…'
+  return
+ }
  act.disabled=live?mode===2&&!opened.size:invalid
- let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать','Крутить'][mode]
+ let caption=live?'Забрать '+fmt(Math.floor(stake*ratio*100+1e-7)/100):invalid?(+bet.value>bank?'Мало монет':'Укажи ставку'):['Взлететь','Бросить шар','Начать','Крутить','Построить'][mode]
  if(mode===1&&count>1)caption=invalid?(+bet.value*count>bank?'Мало монет':'Укажи ставку'):'Бросить '+count+' · '+fmt(+bet.value*count)
  if(live){
   if(!$('#amount'))act.innerHTML='<span class="take">Забрать</span><span id="amount"></span>'
@@ -777,7 +845,7 @@ function controls(){
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
- extra.innerHTML=mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ extra.innerHTML=mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div id="plHistory" aria-label="Последние результаты"></div>')
@@ -806,6 +874,15 @@ function controls(){
  extra.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{
   if(balls||live)return
   const v=+btn.dataset.val
+  if(mode===4){
+   closeChoices()
+   if(v!==towerRisk){
+    btn.closest('.choice').querySelector('b').textContent=btn.textContent
+    btn.parentElement.querySelectorAll('button').forEach(item=>item.classList.toggle('chosen',item===btn))
+    changeTowerRisk(tower,v)
+   }
+   return
+  }
   if(mode===3){
    if(btn.dataset.key==='orbitRisk')orbitRisk=v;else orbitCount=v
    closeChoices();controls();orbit();return
@@ -1150,6 +1227,9 @@ function mineScore(value,lost=false){
  const frames=lost?['translateX(-6px)','translateX(6px)','translateX(-4px)','translateX(3px)','none']:['scale(.94,1.04)','scale(1.14,.96) rotate('+tilt+'deg)','scale(1.03,1.12)','scale(.985)','none']
  el.animate(frames.map(transform=>({transform})),{duration:lost?325:435,easing:'ease-out'})
 }
+function revealCover(cover,delay=0){
+ return cover.animate([{transform:'none',opacity:1},{offset:.23,transform:'scale(.9,.86)',opacity:1},{transform:'perspective(160px) rotateX(88deg) scale(.6)',opacity:0}],{duration:245,delay,fill:'both',easing:'ease-in'})
+}
 function reveal(i,delay=0,passive=false){
  const el=$('#grid').children[i],bomb=hidden.has(i)
  el.disabled=true
@@ -1159,7 +1239,7 @@ function reveal(i,delay=0,passive=false){
  if(reduced.matches)return
  el.getAnimations().forEach(a=>a.cancel())
  const cover=el.lastChild
- cover.animate([{transform:'none',opacity:1},{offset:.23,transform:'scale(.9,.86)',opacity:1},{transform:'perspective(160px) rotateX(88deg) scale(.6)',opacity:0}],{duration:245,delay,fill:'both',easing:'ease-in'})
+ revealCover(cover,delay)
  motion(el.firstChild,[{transform:'scale(.08) rotate(-40deg)',opacity:0},{transform:'scale(1.3,.99) rotate(9deg)',opacity:1},{transform:'scale(.91,1.06) rotate(-3deg)'},{transform:'none'}],490,delay+155)
  if(passive)return
  const ring=document.createElement('span')
@@ -1415,10 +1495,793 @@ function spinOrbit(){
  launch()
 }
 
+let towerRisk=1,tower=null
+const slabW=124,towerMax=40
+function floorWidth(level){
+ const unit=Math.min(1,stage.clientWidth/448,stage.clientHeight/400)
+ const minimum=Math.min(216,Math.ceil(158/Math.max(.5,unit)))
+ return minimum+[48,24,0][towerRisk]+Math.max(0,6-level)*10
+}
+function floorFactor(type){
+ return [[1.05,1.09,1.16],[1.07,1.16,1.32],[1.12,1.28,1.52]][towerRisk][type]
+}
+function changeTowerRisk(t,risk){
+ cancelAnimationFrame(t.widthFrame)
+ const from=(t.widthOffset||0)+floorWidth(0)
+ towerRisk=risk
+ const delta=from-floorWidth(0)
+ t.blocks.forEach((b,i)=>{b.width=floorWidth(i)})
+ const o=t.offer
+ o.width=floorWidth(t.level+1)
+ if(!t.level&&!t.broken){
+  o.factor=o.value=floorFactor(o.type)
+  o.mass=.65+.85*o.h/o.width+o.type*.12
+  $('#detail').textContent='Первый этаж '+o.value.toFixed(2)+'×'
+ }
+ const start=performance.now()
+ const hops=Array.from({length:t.blocks.length+1},(_,i)=>{
+  const height=(i===0?3:6)+Math.random()*2.4
+  const tilt=(Math.random()<.5?-1:1)*(i===0?.009:i===t.blocks.length?.027:.012)*(.8+Math.random()*.4)
+  return {tilt,angle:t.hopAngles?.[i]||0,delay:i?30+Math.random()*36:0,height,duration:Math.sqrt(8*height/950)*1000,initial:t.liftOffsets?.[i]||0}
+ })
+ function resize(now){
+  if(tower!==t||live||mode!==4)return
+  const u=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/380))
+  t.widthOffset=delta*(1-u)**3*(1+3*u)
+  const elapsed=Math.max(0,now-start)
+  const moving=!reduced.matches&&elapsed<460
+  t.liftOffsets=moving?[]:null
+  t.hopAngles=moving?[]:null
+  let lowerEdge=0
+  if(moving)hops.forEach(({delay,height,duration,initial,tilt,angle},i)=>{
+   const phase=Math.max(0,(elapsed-delay)/duration)
+   // A short second flight retains 28% of the impact velocity.
+   const v=phase<=1?phase:Math.min(1,(phase-1)/.28)
+   const lift=4*height*v*(1-v)*(phase<=1?1:.28**2)
+   const carry=initial*Math.max(0,1-elapsed/135)**2
+   const roll=tilt*4*v*(1-v)*(.7+.6*v)*(phase<=1?1:-.18)+angle*Math.max(0,1-elapsed/135)**2
+   t.hopAngles.push(roll)
+   const edge=Math.abs(Math.sin(roll))*((t.blocks[i]||o).width+t.widthOffset)/2
+   const support=i&&i<t.blocks.length?t.liftOffsets[i-1]+lowerEdge+edge-2.8:0
+   t.liftOffsets.push(Math.max(support,lift+carry))
+   lowerEdge=edge
+  })
+  towerDraw(t)
+  if(moving)t.widthFrame=requestAnimationFrame(resize)
+ }
+ resize(start)
+}
+function nextFloor(value,level=1){
+ const type=Math.floor(rnd()*3)
+ const factor=floorFactor(type)
+ // Shape is cosmetic. Sample it once for the preview, drop and settled block.
+ const width=floorWidth(level)
+ const maxHeight=Math.min(88,Math.floor(width*.6))
+ const h=Math.round(48+(maxHeight-48)*rnd()**1.25)
+ const mass=.65+.85*(h/width)+type*.12
+ return {type,factor,value:Math.round(value*factor*100)/100,width,h,mass}
+}
+// All checkpoint accounting uses cents. Only the remaining stake keeps growing.
+function towerAmount(t,value=ratio){
+ return Math.floor(t.activeCents*value/t.baseRate+1e-7)/100
+}
+function towerChips(t,decision){
+ let row=$('#towerActions')
+ if(!decision||!t.ready){
+  if(!row)return
+  if(reduced.matches){row.remove();t.chips=null;return}
+  if(t.chips.exiting)return
+  t.chips.exiting=true
+  row.classList.add('exiting')
+  for(const el of row.children){
+   el.disabled=true
+   const tag=el.querySelector('span'),label=el.querySelector('b')
+   tag.getAnimations().forEach(a=>a.cancel())
+   tag.animate([{opacity:1,transform:'none'},{opacity:0,filter:'blur(2px)',transform:'translateX(4px) scale(.84)'}],{duration:135,easing:'ease-in',fill:'forwards'})
+   const dx=(el.offsetWidth-label.offsetWidth)/2-label.offsetLeft
+   label.animate([{transform:'none'},{transform:'translateX('+dx+'px)'}],{duration:170,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'})
+  }
+  return
+ }
+ if(!row){
+  closeChoices()
+  row=document.createElement('div');row.id='towerActions'
+  row.innerHTML='<button id="saveFloor" title="Чекпоинт · зачислить половину выплаты один раз за раунд"><b></b><span><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg><i style="font-style:normal"></i></span></button><button id="boostFloor" title="Удвоить вероятность обрушения на следующем этаже"><b></b><span>Риск ×2</span></button>'
+  stage.append(row)
+  t.chips={save:$('#saveFloor'),boost:$('#boostFloor')}
+  t.chips.save.onclick=towerCheckpoint
+  t.chips.boost.onclick=towerBoost
+  t.chips.entering=true
+ }
+ const {save,boost}=t.chips
+ save.hidden=!!t.saved
+ save.disabled=!!t.saved
+ save.classList.toggle('saved',!!t.saved)
+ save.querySelector('i').textContent=t.saved?'В банке '+money(t.saved):'В банк ½'
+ save.setAttribute('aria-label',save.querySelector('i').textContent)
+ boost.setAttribute('aria-label','Риск ×2')
+ boost.setAttribute('aria-pressed',!!t.offer.boosted)
+ towerDraw(t)
+ if(t.chips.entering){
+  t.chips.entering=false
+  for(const el of row.children){
+   const label=el.querySelector('b'),dx=(el.offsetWidth-label.offsetWidth)/2-label.offsetLeft
+   motion(label,[{transform:'translateX('+dx+'px)'},{transform:'none'}],305)
+   motion(el.querySelector('span'),[{opacity:0,filter:'blur(3px)',transform:'translateX(5px) scale(.8)'},{opacity:1,filter:'blur(0)',transform:'none'}],275,45)
+  }
+ }
+}
+function placeTowerChip(el,b,y,w,half,scale,base){
+ const width=2*w*scale,height=2*half*scale
+ const tagHeight=24
+ const edge=Math.min(12,Math.max(4,(height-tagHeight)/2),(width-118)/2)
+ const inset=edge+5
+ el.style.setProperty('--edge',edge+'px')
+ el.style.setProperty('--inset',inset+'px')
+ el.style.setProperty('--tagHeight',tagHeight+'px')
+ const label=el.querySelector('b')
+ if(label.dataset.value!==b.label){
+  const previous=label.dataset.value
+  label.dataset.value=b.label
+  label.textContent=b.label
+  if(previous&&previous.length===b.label.length&&!reduced.matches){
+   label.replaceChildren()
+   const direction=b.boosted?1:-1
+   const rolls=[]
+   for(const [index,char] of [...b.label].entries()){
+    if(previous[index]===char){label.append(char);continue}
+    const slot=document.createElement('em')
+    slot.style.cssText='display:inline-grid;vertical-align:bottom;overflow:hidden;font:inherit'
+    label.append(slot)
+    const delay=b.boosted?165+(b.label.length-index)*21:index*16
+    for(const outgoing of [true,false]){
+     const digit=document.createElement('em')
+     digit.style.cssText='grid-area:1/1;font:inherit'
+     digit.textContent=outgoing?previous[index]:char
+     if(outgoing)digit.setAttribute('aria-hidden','true')
+     slot.append(digit)
+     const rest={transform:'translateY(0)',opacity:1}
+     const away={transform:'translateY('+direction*(outgoing?-100:100)+'%)',opacity:0}
+     rolls.push(digit.animate(outgoing?[rest,away]:[away,rest],
+      {duration:245,delay,easing:'cubic-bezier(.22,.72,.22,1)',fill:'both'}))
+    }
+   }
+   const last=rolls[rolls.length-1]
+   if(last)last.onfinish=()=>{if(label.contains(last.effect.target))label.textContent=b.label}
+  }
+ }
+ if(el.classList.contains('saved'))el.querySelector('i').textContent=(width<148?'':'В банке ')+money(tower.saved)
+ label.style.fontSize='12px'
+ el.style.width=width+'px'
+ el.style.height=height+'px'
+ el.style.transform='translate('+b.x*scale+'px,'+((base-200)*scale+y*scale)+'px) rotate('+b.angle+'rad)'
+}
+function towerCheckpoint(){
+ const t=tower
+ if(!live||mode!==4||!t.ready||t.saved||t.broken||t.paid!==null)return
+ const cents=Math.round(towerAmount(t)*100)
+ t.saved=Math.floor(cents/2)/100
+ t.activeCents=cents-Math.floor(cents/2);t.baseRate=ratio;t.checkpoint=t.level
+ bank=Math.round((bank+t.saved)*100)/100
+ t.blocks[t.level].lightAt=t.age;t.blocks[t.level].lightPower=1;t.blocks[t.level].lightX=0
+ t.savedAt=t.age
+ towerDetail(t);update()
+}
+function towerPreviewHeight(t,height){
+ if(reduced.matches||t.resizeAt===undefined)return height
+ const dt=t.age-t.resizeAt
+ if(t.offer.boosted){
+  const pull=Math.min(1,dt/.11),release=Math.min(1,Math.max(0,(dt-.11)/.24))
+  const low=t.oldH*.88
+  return t.oldH+(low-t.oldH)*pull*pull+(height-low)*(1-(1-release)**4)
+ }
+ const p=Math.min(1,dt/.32)
+ return height+(t.oldH-height)*(1-p)**3*(1+3*p)
+}
+function towerRiskShade(t,b){
+ const target=b.boosted?1:0
+ if(reduced.matches||b.shadeAt===undefined)return target
+ const u=Math.min(1,Math.max(0,(t.age-b.shadeAt)/(target?.32:.18)))
+ return b.shadeFrom+(target-b.shadeFrom)*u*u*(3-2*u)
+}
+function towerRiskReveal(t,tag){
+ const flare=document.createElement('i')
+ flare.setAttribute('aria-hidden','true')
+ flare.style.cssText='position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:#fafafa;pointer-events:none'
+ flare.innerHTML=starIcon
+ const star=flare.firstChild
+ star.style.cssText='display:block;position:absolute;inset:0;margin:auto;height:86%;width:100%;filter:invert(1)'
+ tag.style.position='relative'
+ tag.append(flare)
+ flare.animate([{opacity:0},{offset:.18,opacity:1},{offset:.63,opacity:1},{opacity:0}],{duration:490}).onfinish=()=>flare.remove()
+ star.animate([
+  {transform:'scale(.08) rotate(-40deg)'},
+  {offset:.31,transform:'scale(1.3,.99) rotate(9deg)'},
+  {offset:.55,transform:'scale(.91,1.06) rotate(-3deg)'},
+  {offset:.72,transform:'none'},
+  {transform:'scale(.1) rotate(28deg)'}
+ ],{duration:485,easing:'ease-out'})
+ const offer=t.offer
+ setTimeout(()=>{
+  if(tower!==t||mode!==4||!tag.isConnected||t.offer!==offer||tag.closest('button').hidden)return
+  const box=tag.getBoundingClientRect(),bounds=stage.getBoundingClientRect()
+  const x=box.left+box.width/2-bounds.left,y=box.top+box.height/2-bounds.top
+  const unit=Math.min(bounds.width/448,bounds.height/400)
+  for(let i=0;i<22;i++){
+   const particle=document.createElement('i')
+   const star=i%5===0
+   particle.className=star?'spark star':'spark'
+   const a=(i+Math.random()*.72)*Math.PI/11
+   const distance=unit*(star?66+Math.random()*40:32+Math.random()*58)
+   const dx=Math.cos(a)*distance,dy=Math.sin(a)*distance*.86
+   const size=1.4+Math.random()*1.7
+   particle.style.cssText='left:'+x+'px;top:'+y+'px;translate:-50% -50%;width:'+size+'px;height:'+size+'px'
+   stage.append(particle)
+   const frames=[0,.12,.28,.46,.7,1].map(u=>{
+    const travel=1-(1-u)**3
+    const px=dx*travel,py=dy*travel+unit*26*u*u
+    return {offset:u,transform:'translate('+px+'px,'+py+'px) rotate('+(u*95)+'deg) scale('+(u<.12?.12:1.14*(1-u*u))+')',opacity:Math.min(1,(1-u)*1.8)}
+   })
+   particle.animate(frames,{duration:star?740:430+Math.random()*240,delay:Math.random()*45,fill:'both'}).onfinish=()=>particle.remove()
+  }
+  ripple(tag,1.55)
+ },105)
+}
+function towerBoost(){
+ const t=tower
+ if(!live||mode!==4||!t.ready||t.broken||t.paid!==null)return
+ const o=t.offer
+ const oldHeight=towerPreviewHeight(t,o.h)
+ if(o.boosted)t.offer=o.normal
+ else{
+  // Conditional survival is ratio / next. Double the complementary probability.
+  const survival=2*ratio/o.value-1
+  const exact=ratio/survival
+  const value=Math.floor(exact*100+1e-7)/100
+  t.offer={...o,normal:o,boosted:true,exact,value,factor:value/ratio,
+   mass:o.mass*1.45,h:Math.min(Math.floor(o.width*.6),o.h+18)}
+ }
+ const chip=t.chips.boost
+ const tag=chip.querySelector('span')
+ tag.querySelector('i')?.remove()
+ t.offer.sourceX=t.offer.boosted?2*(tag.offsetLeft+tag.offsetWidth/2)/Math.max(1,chip.clientWidth)-1:o.sourceX
+ t.offer.shadeFrom=towerRiskShade(t,o)
+ t.offer.shadeAt=t.age+(t.offer.boosted?.17:0)
+ if(t.offer.boosted&&!reduced.matches){
+  towerRiskReveal(t,tag)
+  const box=t.chips.boost.getBoundingClientRect()
+  for(let i=t.level;i>=0;i--){
+   const b=t.blocks[i],depth=t.level-i
+   b.riskAt=t.age+.24+(depth+1)*.038
+  }
+  t.offer.igniteAt=t.age
+  t.flash={start:performance.now(),x:box.left+box.width/2,y:box.top+box.height/2,w:box.width,h:box.height}
+ }else t.flash=null
+ t.oldH=oldHeight;t.resizeAt=t.age
+ towerDetail(t);update()
+}
+function towerStarWarp(now){
+ const f=tower?.flash
+ if(!f||reduced.matches)return 0
+ const time=(now-f.start)/1000-.11
+ if(time>.88){tower.flash=null;return null}
+ const pull=Math.max(0,1-Math.abs(time)/.11)
+ return {time,pull,x:f.x,y:f.y}
+}
+function towerHistory(){
+ const el=$('#orbitPast')
+ el.innerHTML=historyLog.filter(r=>r.mode===4).slice(-9).map(r=>'<span>'+r.x.toFixed(2)+'×</span>').join('')
+ motion(el.lastChild,[{opacity:0,transform:'translateX(9px)'},{opacity:1,transform:'none'}],320)
+}
+// Each contact must support the combined centre of mass of everything above it.
+function loadTest(stack,x,mass){
+ let sum=x*mass,margin=Infinity,joint=0,direction=1
+ for(let i=stack.length-1;i>=0;i--){
+  const offset=sum/mass-stack[i].rest
+  const space=slabW/2-4-Math.abs(offset)
+  if(space<margin){margin=space;joint=i;direction=Math.sign(offset)||1}
+  sum+=stack[i].rest*stack[i].mass;mass+=stack[i].mass
+ }
+ return {margin,joint,direction}
+}
+function slab(rest,label){
+ return {rest,x:rest,label,width:floorWidth(0),h:37,mass:1,type:3,alt:0,dx:0,vy:0,sink:0,angle:0,spin:0}
+}
+function towers(offer=nextFloor(1)){
+ const canvas=document.createElement('canvas')
+ canvas.id='tower';canvas.width=1344;canvas.height=1200
+ canvas.setAttribute('aria-label','Башня')
+ stage.innerHTML='<div class="readout"><strong id="result" class="plScore">1.00×</strong><span id="detail"></span></div>'
+ stage.prepend(canvas)
+ const t=tower={offer,saved:0,checkpoint:0,activeCents:stake*100,baseRate:1,liftAt:-10,lean:0,leanV:0,ready:false,ctx:canvas.getContext('2d'),blocks:[slab(0,'1.00×')],paid:null,cut:Infinity,
+  level:0,energy:0,age:0,wait:0,zoom:1,cam:0,camV:0,shake:0,last:performance.now(),fall:null,broken:false}
+ positionFloor(t)
+ ratio=1
+ towerHistory()
+ $('#detail').textContent=live?money(stake):'Первый этаж '+offer.value.toFixed(2)+'×'
+ if(live){
+  // A fixed cash-out level m survives with probability .97/m.
+  t.limit=crashPoint(rnd())
+  towerLaunch(t)
+  requestAnimationFrame(now=>towerTick(t,now))
+ }
+ towerDraw(t)
+}
+// Choose the drop line before showing the offer, independently of the round limit.
+function positionFloor(t){
+ if(t.offer.line!==undefined)return
+ const top=t.blocks.at(-1).rest
+ const shift=13+Math.random()*24
+ let line=top+(Math.random()<.5?-shift:shift)
+ if(Math.abs(line)>47)line=top-Math.sign(line)*shift
+ while(loadTest(t.blocks,line,t.offer.mass).margin<5)line*=.8
+ t.offer.line=line
+}
+function towerLaunch(t){
+ const o=t.offer,under=t.blocks.at(-1),x=o.line
+ // Preserve the exact probability even when the displayed multiplier rounds down.
+ if(o.boosted)t.limit*=o.value/o.exact
+ const alt=under.alt+(under.h+o.h)/2+2
+ const height=towerHover(t)
+ const duration=Math.sqrt(2*height/(t.paid===null?1380:2650))
+ t.ready=false;t.resizeAt=undefined
+ t.fall={...slab(x,'×'+o.factor.toFixed(2)),...o,alt,height,duration,age:0,
+  screenX:x*t.zoom,speed:2*height/duration,load:loadTest(t.blocks,x,o.mass)}
+}
+function towerHover(t,height=t.offer.h){
+ const top=t.blocks.at(-1)
+ const available=(330+t.cam-127)/t.zoom+(top.drawY??-top.alt)-top.h/2-height
+ return Math.max(22,Math.min(90/t.zoom,available))+(reduced.matches?0:3*Math.sin(t.age*2.9))
+}
+function towerContinue(){
+ if(!tower.ready||tower.paid!==null||tower.broken)return
+ towerLaunch(tower);update()
+}
+function towerDetail(t){
+ const value=towerAmount(t)
+ const missed=Math.round((value+t.saved-t.paid)*100)/100
+ const chance=t.offer.boosted?'Риск '+Math.round((1-ratio/t.offer.exact)*100)+'%':'Сейчас '+money(value)
+ words($('#detail'),t.paid!==null?'Забрали '+money(t.paid)+(missed>0?' · Упустили '+money(missed):''):
+  t.broken?(t.saved?'Сохранено '+money(t.saved):'Обрушение')+' · '+t.level+' эт.':
+  chance+' · Далее '+money(towerAmount(t,t.offer.value)))
+}
+function towerTake(auto=false){
+ const t=tower
+ if(mode!==4||!live||!t.level||t.paid!==null||t.broken||(!auto&&!t.ready))return
+ t.ready=false;t.wait=.21
+ t.cut=t.level
+ const remainder=towerAmount(t)
+ bank=Math.round((bank+remainder)*100)/100
+ t.paid=Math.round((remainder+t.saved)*100)/100
+ t.record={mode,stake,value:t.paid,x:ratio}
+ towerDetail(t);update();hit($('#result'),18,62);ripple($('#result'),1.2)
+}
+function towerImpact(t){
+ const b=t.fall,under=t.blocks.at(-1)
+ t.fall=null
+ const offset=(b.x-under.x)/(slabW/2)
+ const impulse=Math.min(680,b.speed*b.mass)
+ b.rest=b.x
+ b.vy=impulse*.47/b.mass
+ under.vy+=impulse*.25/under.mass
+ b.dx=offset*impulse*.22
+ under.dx+=offset*impulse*.12/under.mass
+ b.spin=offset*impulse*.003
+ if(b.boosted)b.riskLandedAt=t.age
+ t.blocks.push(b)
+ // Match the timing of Orbit's brightness wave.
+ for(let j=t.blocks.length-2;j>=0;j--){
+  const floor=t.blocks[j],depth=t.blocks.length-2-j
+  floor.lightAt=t.age+.052*depth
+  floor.lightX=(t.blocks[j+1].x-floor.x)*.75
+  floor.lightPower=Math.min(1,.62+impulse/1050)*Math.exp(-depth*.095)
+ }
+ t.leanV+=offset*impulse*.0034
+ t.shake=reduced.matches?0:Math.min(6,impulse*.009)
+ t.camV+=t.shake*10
+ if(b.value>t.limit){t.buckle=.17;return}
+ t.liftAt=t.age;t.level++;ratio=b.value;b.label=ratio.toFixed(2)+'×'
+ plScore(ratio,false,$('#result'),2)
+ if(t.level===towerMax){if(t.paid===null)towerTake(true);towerFinish(t);return}
+ t.resizeAt=undefined;t.offer=nextFloor(ratio,t.level+1);positionFloor(t)
+ towerDetail(t);update()
+ t.wait=t.paid!==null?.14:.32
+}
+// Collision response in tower coordinates. Static bodies have zero inverse mass.
+function towerAxes(b){
+ const c=Math.cos(b.angle),s=Math.sin(b.angle)
+ b.axes=[[c,s],[-s,c]]
+ b.rx=Math.abs(c)*b.hw+Math.abs(s)*b.hh
+ b.ry=Math.abs(c)*b.hh+Math.abs(s)*b.hw
+}
+function towerCollision(t,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y
+ if(!(a.inv+b.inv)||Math.abs(dx)>a.rx+b.rx||Math.abs(dy)>a.ry+b.ry)return
+ const radius=(o,x,y)=>Math.abs(o.axes[0][0]*x+o.axes[0][1]*y)*o.hw+Math.abs(o.axes[1][0]*x+o.axes[1][1]*y)*o.hh
+ let depth=Infinity,nx,ny
+ for(const [x,y] of [...a.axes,...b.axes]){
+  const d=x*dx+y*dy,overlap=radius(a,x,y)+radius(b,x,y)-Math.abs(d)
+  if(overlap<=0)return
+  if(overlap<depth){depth=overlap;nx=d<0?-x:x;ny=d<0?-y:y}
+ }
+ // Project the incident face onto the common tangent, clipping to the support.
+ const tx=-ny,ty=nx
+ function face(o,sign){
+  let mid=o.x*tx+o.y*ty,span=0
+  for(let j=0;j<2;j++){
+   const [x,y]=o.axes[j],n=x*nx+y*ny,k=(x*tx+y*ty)*(j?o.hh:o.hw)
+   if(Math.abs(n)<.035)span+=Math.abs(k)
+   else mid+=k*Math.sign(n)*sign
+  }
+  return [mid-span,mid+span]
+ }
+ const fa=face(a,1),fb=face(b,-1)
+ const along=(Math.max(fa[0],fb[0])+Math.min(fa[1],fb[1]))*.5
+ const normal=a.x*nx+a.y*ny+radius(a,nx,ny)-depth*.5
+ const x=normal*nx+along*tx,y=normal*ny+along*ty
+ const ax=x-a.x,ay=y-a.y,bx=x-b.x,by=y-b.y
+ const mass=a.inv+b.inv
+ const correction=.84*Math.max(0,depth-.012)/mass
+ a.x-=nx*correction*a.inv;a.y-=ny*correction*a.inv
+ b.x+=nx*correction*b.inv;b.y+=ny*correction*b.inv
+ function impulse(u,v,friction){
+  const ra=ax*v-ay*u,rb=bx*v-by*u
+  const speed=(b.dx-a.dx)*u+(b.vy-a.vy)*v+b.spin*rb-a.spin*ra
+  if(friction===null&&speed>=0)return 0
+  let force=-speed/(mass+ra*ra*a.inertia+rb*rb*b.inertia)
+  if(friction!==null)force=Math.max(-friction,Math.min(friction,force))
+  else{
+   if(speed< -100)force*=1.065
+   if(speed< -225&&!reduced.matches)t.shake=Math.max(t.shake,Math.min(4,-speed*.007))
+  }
+  a.dx-=u*force*a.inv;a.vy-=v*force*a.inv;a.spin-=ra*force*a.inertia
+  b.dx+=u*force*b.inv;b.vy+=v*force*b.inv;b.spin+=rb*force*b.inertia
+  return force
+ }
+ const j=impulse(nx,ny,null)
+ if(j)impulse(tx,ty,j*.46)
+}
+function towerDebris(t,h){
+ t.elapsed+=h
+ if(t.elapsed<t.hingeTime){towerSlip(t,h);return}
+ const back=Math.min(1,Math.max(0,(t.elapsed-t.hingeTime-.22)/1.08))
+ const goal=Number.isFinite(t.cut)?Math.max(0,t.blocks[t.cut].alt-148):0
+ t.cam=t.startCam+(goal-t.startCam)*back*back*(3-2*back)
+ const bodies=t.blocks
+ for(const b of bodies){
+  if(b.secured){
+   b.angle=b.initialAngle*(1-back)
+   b.x=b.initialX+(b.rest-b.initialX)*back
+   b.y=b.initialY+(-b.alt-b.initialY)*back
+   towerAxes(b)
+  }
+  if(!b.inv)continue
+  b.vy+=1440*h
+  b.dx*=Math.exp(-.24*h);b.spin*=Math.exp(-.68*h)
+  b.x+=b.dx*h;b.y+=b.vy*h;b.angle+=b.spin*h
+  towerAxes(b)
+ }
+ for(let pass=0;pass<9;pass++){
+  for(let i=0;i<bodies.length;i++){
+   const a=bodies[i]
+   if(a.inv)towerCollision(t,t.floor,a)
+   for(let j=i+1;j<bodies.length;j++)towerCollision(t,a,bodies[j])
+  }
+ }
+}
+// Slide on the support tangent until the stack's weight passes the edge.
+// The upper section moves together. Release with its actual linear and angular velocity.
+function towerSlip(t,h){
+ const u=t.elapsed/t.hingeTime,dir=t.fracture.direction
+ const support=t.blocks[t.hinge-1],root=t.blocks[t.hinge]
+ const slide=t.travel*u*u,slip=support.inv?.36:0
+ const c=Math.cos(support.initialAngle),s=Math.sin(support.initialAngle)
+ const sx=dir*slide*c,sy=dir*slide*s
+ support.x=support.initialX-slip*sx
+ support.y=support.initialY-slip*sy
+ const lower=t.blocks[t.hinge-2]
+ if(lower&&support.inv){
+  const n=lower.angle,d=support.angle-n
+  const distance=lower.hh+support.hh*Math.cos(d)+support.hw*Math.abs(Math.sin(d))+1
+  support.y=Math.min(support.y,lower.y+((support.x-lower.x)*Math.sin(n)-distance)/Math.cos(n))
+ }
+ support.dx=-slip*2*sx/t.elapsed;support.vy=-slip*2*sy/t.elapsed
+ towerAxes(support)
+ const turn=Math.max(0,(u-.48)/.52)
+ const a=dir*turn*turn*t.tip,ca=Math.cos(a),sa=Math.sin(a)
+ const px=support.x+dir*c*support.hw+s*support.hh
+ const py=support.y+dir*s*support.hw-c*support.hh
+ // Rotate about the exposed corner. Keep the contact plane outside the lower slab.
+ const baseX=root.initialX+(1-slip)*sx,baseY=root.initialY+(1-slip)*sy
+ const angle=root.initialAngle+a
+ const span=support.hh*Math.abs(Math.cos(angle-support.angle))+support.hw*Math.abs(Math.sin(angle-support.angle))
+ const limit=support.y+((baseX-support.x)*Math.sin(angle)-span-root.hh-1.6)/Math.cos(angle)
+ const y0=Math.min(limit,py+(baseX-px)*sa+(baseY-py)*ca)
+ for(let i=t.blocks.length-1;i>=t.hinge;i--){
+  const b=t.blocks[i],x=b.initialX-root.initialX,y=b.initialY-root.initialY
+  const nx=baseX+x*ca-y*sa,ny=y0+x*sa+y*ca
+  b.dx=(nx-b.x)/h;b.vy=(ny-b.y)/h
+  b.spin=(b.initialAngle+a-b.angle)/h
+  b.x=nx;b.y=ny;b.angle=b.initialAngle+a
+  towerAxes(b)
+ }
+}
+function towerBreak(t,load){
+ t.broken=true;t.fracture=load;t.elapsed=0;t.startCam=t.cam
+ if(t.paid===null){t.record={mode,stake,value:t.saved,x:ratio};if(t.saved)t.cut=t.checkpoint}
+ t.record.x=ratio;historyLog.push(t.record)
+ towerHistory();towerDetail(t);update()
+ const first=Number.isFinite(t.cut)?t.cut+1:1,top=t.blocks.length-1
+ t.hinge=Math.max(first,top-2,Math.min(top-1,load.joint+1))
+ while(t.hinge<top&&330+t.startCam+t.blocks[t.hinge].drawY>324)t.hinge++
+ const root=t.blocks[t.hinge],support=t.blocks[t.hinge-1]
+ const dir=Math.sign(root.x-support.x)||load.direction
+ t.fracture={...load,direction:dir}
+ t.travel=Math.max(23,support.hw-dir*(root.x-support.x)+9)
+ const arm=Math.max(85,root.drawY+root.hh-t.blocks[top].drawY)
+ t.tip=Math.min(.21,27/arm)
+ t.hingeTime=.39+Math.min(.11,arm*.00045)
+ t.floor={x:0,y:120,hw:2000,hh:100,angle:0,inv:0,inertia:0,spin:0,dx:0,vy:0}
+ towerAxes(t.floor)
+ for(let i=0;i<t.blocks.length;i++){
+  const b=t.blocks[i]
+  b.secured=i<=t.cut&&Number.isFinite(t.cut)
+  b.initialAngle=b.angle;b.initialX=b.x;b.initialY=b.drawY
+  b.y=b.drawY;b.hh=b.h/2;b.hw=(b.width??196)/2
+  b.inv=b.secured||!i?0:1/b.mass
+  b.inertia=3*b.inv/(b.hh*b.hh+b.hw*b.hw)
+  b.release=Math.min(.22,Math.abs(i-t.hinge)*.04)
+  towerAxes(b)
+  if(!b.inv){b.dx=b.vy=b.spin=0;continue}
+  if(i<t.hinge){b.dx=0;b.spin=0;b.vy=0}
+
+ }
+}
+function towerFinish(t){
+ if(!t.broken){t.record.x=ratio;historyLog.push(t.record);towerHistory();towerDetail(t)}
+ live=false;$('#label').textContent='';update()
+}
+function towerStep(t,h){
+ t.age+=h
+ t.energy=Math.min(1,Math.log2(ratio)/3.32)
+ t.shake*=Math.exp(-13*h)
+ if(t.broken){towerDebris(t,h);return}
+ const top=t.blocks.at(-1)
+ const headroom=Math.min(99,164-t.offer.h*t.zoom)
+ const goal=Math.max(0,(Math.max(top.alt,-(top.drawY??0))+top.h/2)*t.zoom-headroom)
+ t.camV+=((goal-t.cam)*122-18*t.camV)*h
+ t.cam+=t.camV*h
+ // A damped rocking mode and local springs propagate the impulse down the stack.
+ const length=t.blocks.length
+ const frequency=11-Math.min(5,length*.45)
+ t.leanV+=(-frequency*frequency*t.lean-4.7*t.leanV)*h
+ t.lean+=t.leanV*h
+ const lean=reduced.matches?0:Math.tanh(t.lean*9)*.095
+ for(let i=length-1;i>=0;i--){
+  const b=t.blocks[i],above=t.blocks[i+1],below=t.blocks[i-1]
+  const down=b.sink-(below?.sink||0)
+  const up=above?above.sink-b.sink:0
+  b.vy+=((up*1450-down*1750)/b.mass-19*b.vy)*h
+  b.sink+=b.vy*h
+  const shift=b.x-b.rest
+  const shear=shift-(below?below.x-below.rest:0)
+  const pull=above?above.x-above.rest-shift:0
+  const target=lean*Math.min(150,b.alt)+Math.sin(t.age*2.5)*t.energy*Math.min(3,i*.6)
+  b.dx+=((410*(pull-shear)+125*(target-shift))/b.mass-10*b.dx)*h
+  b.x+=b.dx*h
+  const tilt=lean*Math.min(1,b.alt/95)+shear*.003
+  b.spin+=((tilt-b.angle)*230-b.spin*15)*h
+  b.angle+=b.spin*h
+ }
+ if(t.buckle){
+  t.buckle-=h
+  if(t.buckle<=0)towerBreak(t,t.blocks.at(-1).load)
+  return
+ }
+ const b=t.fall
+ if(!b){
+  if(t.ready)return
+  t.wait-=h
+  if(t.wait<=0){
+   if(t.paid!==null)towerLaunch(t)
+   else{t.ready=true;update()}
+  }
+  return
+ }
+ b.age+=h
+ b.x=b.screenX/t.zoom
+ if(b.age>=b.duration)towerImpact(t)
+}
+// Project both oriented blocks onto a shared normal. Their centres must
+// stay at least the sum of the two projected half-extents apart.
+function towerLayout(t){
+ if(t.broken){for(const b of t.blocks)b.drawY=b.y;return}
+ const gap=3.5/t.zoom
+ let previous
+ function place(b,y,flying=false){
+  const strain=flying||t.broken?0:Math.max(0,b.sink-(previous?.sink||0))
+  b.hw=(b.width??196)/2*(1+Math.min(.035,strain*.006))
+  b.hh=(b.h-Math.min(b.h*.16,strain*.85))/2
+  b.drawY=y
+  if(previous){
+   const a=previous,dx=b.x-a.x
+   const theta=t.broken?0:(a.angle+b.angle)/2
+   const extent=o=>o.hh*Math.abs(Math.cos(o.angle-theta))+o.hw*Math.abs(Math.sin(o.angle-theta))
+   const side=o=>o.hw*Math.abs(Math.cos(o.angle))+o.hh*Math.abs(Math.sin(o.angle))
+   if(!t.broken||Math.abs(dx)<side(a)+side(b)){
+    const limit=a.drawY+(dx*Math.sin(theta)-extent(a)-extent(b)-gap)/Math.cos(theta)
+    b.drawY=flying||t.broken?Math.min(y,limit):limit
+   }
+  }else if(!t.broken)b.drawY=18.5-b.hh
+  previous=b
+ }
+ for(const b of t.blocks)place(b,t.broken?b.y:-b.alt)
+ if(t.fall){
+  const b=t.fall,u=b.age/b.duration
+  place(b,previous.drawY-(previous.h+b.h)/2-gap-b.height*(1-u*u),true)
+ }
+}
+function towerDraw(t){
+ if(t.chips?.exiting&&(!t.chips.boost.querySelector('b').getAnimations().some(a=>a.playState==='running')||t.broken)){
+  $('#towerActions')?.remove();t.chips=null
+ }
+ towerLayout(t)
+ const c=t.ctx,z=t.zoom
+ c.setTransform(3,0,0,3,0,0);c.clearRect(0,0,448,400)
+ c.save();c.beginPath();c.rect(0,85,448,315);c.clip()
+ const base=330+t.cam+t.shake*Math.cos(t.age*64)
+ const scale=t.chips?Math.min(stage.clientWidth/448,stage.clientHeight/400):1
+ c.translate(224,base);c.scale(z,z)
+ const ground=c.createLinearGradient(-175,0,175,0)
+ ground.addColorStop(0,'#ffffff00');ground.addColorStop(.5,'#ffffff65');ground.addColorStop(1,'#ffffff00')
+ c.fillStyle=ground;c.fillRect(-175,20,350,1)
+ for(let j=-16;j<=16;j++)c.fillRect(j*10,25,1,j%5?3:7)
+ function draw(b,i,y,flying=false){
+  if((y*z+t.cam)<-280||y*z+t.cam>110)return
+  const ghost=i>t.cut&&t.paid!==null
+  c.save();c.translate(b.x,y);c.rotate(b.angle+(t.hopAngles?.[i]||0))
+  const fade=t.broken&&!b.secured?Math.max(0,1-(t.elapsed-b.release-1.48)/.32):1
+  c.globalAlpha=(ghost?.48:1)*Math.min(1,fade)
+
+  const half=b.hh??b.h/2,w=(b.hw??b.width/2)+(t.widthOffset||0)/2
+  const banked=t.saved&&i===t.checkpoint
+  const current=i===t.level&&!t.broken&&!flying
+  const progress=(t.age-b.lightAt)/.58
+  const pulse=!reduced.matches&&progress>=0&&progress<1?Math.sin(Math.PI*Math.min(1,progress/.38)/2)**2*(1-progress)**2*b.lightPower:0
+  const phase=(t.age-b.riskAt)/.39
+  const wave=!reduced.matches&&phase>=0&&phase<1
+   ? Math.sin(Math.PI*.5*Math.min(phase/.24,(1-phase)/.76))**2 : 0
+  const tone=v=>{const k=Math.min(255,Math.round(v*(1+.68*pulse+(flying?.65:.42)*wave)));return 'rgb('+k+','+k+','+k+')'}
+  const face=c.createLinearGradient(-w*.58,-half,w*.58,half)
+  face.addColorStop(0,tone(ghost?54:current?55:37))
+  face.addColorStop(1,tone(ghost?37:current?36:26))
+  c.beginPath()
+  c.roundRect(-w,-half,w*2,2*half,Math.min(half*.44,w*.44))
+  if(pulse>.001){
+   c.save()
+   c.shadowColor='rgba(255,255,255,'+(.42*pulse)+')'
+   c.shadowBlur=40
+   c.fillStyle=face;c.fill()
+   c.restore()
+  }
+  c.fillStyle=face;c.fill()
+  c.save();c.clip()
+  const landed=b.riskLandedAt!==undefined
+  const shade=banked||landed?1:towerRiskShade(t,b)
+  if(shade>0){
+   c.save();c.globalAlpha*=shade
+   c.save();c.scale(w,half)
+   const x=banked?0:b.sourceX
+   const inner=c.createRadialGradient(x,0,0,x,0,banked?.76:1.24)
+   const rest=landed&&!banked?(reduced.matches?1:Math.min(1,(t.age-b.riskLandedAt)/.32)):0
+   const lit=Math.round(41-14*rest),dark=Math.round(20-4*rest)
+   inner.addColorStop(0,'rgb('+lit+','+lit+','+lit+')')
+   inner.addColorStop(1,'rgb('+dark+','+dark+','+dark+')')
+   c.fillStyle=inner;c.fillRect(-1,-1,2,2);c.restore()
+   c.lineWidth=2;c.strokeStyle=banked?'#ffffff15':'#ffffff0b';c.stroke()
+   c.restore()
+  }else if(!flying){
+   const lip=c.createLinearGradient(0,-half,0,half)
+   lip.addColorStop(0,'#ffffff16');lip.addColorStop(.5,'#ffffff00');lip.addColorStop(1,'#ffffff06')
+   c.lineWidth=2;c.strokeStyle=lip;c.stroke()
+  }
+  const rise=(t.age-b.igniteAt)/.54
+  if(!reduced.matches&&rise>=0&&rise<1){
+   const x=w*b.sourceX
+   const radius=half*.65+(w+x)*Math.sin(rise*Math.PI/2)
+   const light=c.createRadialGradient(x,0,0,x,0,radius)
+   light.addColorStop(0,'#ffffff60')
+   light.addColorStop(.42,'#ffffff28')
+   light.addColorStop(1,'#ffffff00')
+   c.save()
+   c.globalAlpha*=Math.min(1,rise*6)*(1-rise)**1.6
+   c.fillStyle=light;c.fillRect(-w,-half,w*2,half*2)
+   c.restore()
+  }
+  if(pulse>.001){
+   // The glow spreads from the contact patch, then recedes into the graphite.
+   c.globalAlpha*=pulse
+   const reach=w*(.44+Math.min(1,progress*3.4))
+   const glow=c.createRadialGradient(b.lightX,-half,0,b.lightX,-half,reach)
+   glow.addColorStop(0,'#ffffff88');glow.addColorStop(.48,'#ffffff32');glow.addColorStop(1,'#ffffff00')
+   c.fillStyle=glow;c.fillRect(-w,-half,w*2,half*2)
+   const rim=c.createLinearGradient(-w,0,w,0)
+   rim.addColorStop(0,'#ffffff25');rim.addColorStop(.5+b.lightX/(2*w),'#ffffffee');rim.addColorStop(1,'#ffffff25')
+   c.strokeStyle=rim;c.lineWidth=2.6;c.stroke()
+  }
+  c.restore()
+  if(ghost)c.globalAlpha=Math.min(1,fade)*.67
+  c.fillStyle=current||flying||b.secured?'#fafafa':tone(167)
+  c.font='550 '+Math.min(17,13/z)+'px -apple-system, BlinkMacSystemFont, Arial';c.textAlign='center';c.textBaseline='middle'
+  if(t.broken&&!b.secured)c.globalAlpha*=Math.max(0,1-t.elapsed*3)
+  const chip=t.chips&&(flying?t.chips.boost:i===t.level&&!t.chips.save.hidden?t.chips.save:null)
+  if(chip){
+   placeTowerChip(chip,b,y,w,half,scale,base)
+  }
+  else if(t.saved&&i===t.checkpoint){
+   const p=reduced.matches?1:Math.min(1,(t.age-t.savedAt)/.46)
+   const text='В банке '+money(t.saved)
+   c.font='500 12px -apple-system, BlinkMacSystemFont, Arial'
+   c.fillStyle='#ddd';c.fillText(text,9,.8,w*2-42)
+   c.translate(-Math.min(c.measureText(text).width,w*2-42)/2-5,0)
+   c.rotate((1-p)*-.7)
+   const r=8*(1-(1-p)**3+.23*Math.sin(3*Math.PI*p)*(1-p))
+   c.shadowColor='#ffffff66';c.shadowBlur=14;c.fillStyle='#fff'
+   c.beginPath();c.moveTo(0,-r)
+   for(let j=0;j<4;j++){c.quadraticCurveTo(0,0,r,0);c.rotate(Math.PI/2)}
+   c.fill()
+  }else c.fillText(b.label,0,.8)
+  c.restore()
+ }
+ t.blocks.forEach((b,i)=>draw(b,i,b.drawY-(t.liftOffsets?.[i]||0)))
+ if(t.fall){
+  draw(t.fall,t.level+1,t.fall.drawY,true)
+ }else if(!t.broken&&!t.buckle&&(t.ready||!live&&!t.level||live&&t.wait<.15||t.paid!==null)){
+  const top=t.blocks.at(-1),o={...t.offer}
+  if(t.ready)o.h=towerPreviewHeight(t,o.h)
+  const elapsed=t.age-t.resizeAt
+  const active=t.ready&&o.boosted&&!reduced.matches&&elapsed<.65
+  const load=active?Math.min(1,elapsed/.11):0
+  const release=active?Math.max(0,elapsed-.11):0
+  const press=load*load*Math.exp(-release*20)
+  const settle=release*9*Math.exp(1-release*9)
+  o.width*=1+.035*press
+  const y=top.drawY-(top.h+o.h)/2-3.5/z-towerHover(t,o.h)-press*2+settle*4-(t.liftOffsets?.at(-1)||0)
+  c.save()
+  const p=t.ready||!live||t.paid!==null?1:Math.min(1,1-t.wait/.15)
+  c.translate(0,(1-p)*-18)
+  c.strokeStyle='#ffffff32';c.setLineDash([2,6]);c.beginPath()
+  for(const x of [-.31*(o.width+(t.widthOffset||0)),.31*(o.width+(t.widthOffset||0))]){
+   c.moveTo(o.line+x,y+o.h/2+6+x*Math.sin(t.hopAngles?.at(-1)||0))
+   c.lineTo(o.line+x,top.drawY-top.h/2-4-(t.liftOffsets?.[t.blocks.length-1]||0)+(o.line+x-top.x)*Math.sin(t.hopAngles?.[t.blocks.length-1]||0))
+  }
+  c.stroke();c.setLineDash([])
+  draw({...slab(o.line,'×'+o.factor.toFixed(2)),...o},t.level+1,y,true)
+  c.restore()
+ }
+ c.restore()
+}
+function towerTick(t,now){
+ if(mode!==4||tower!==t||!live)return
+ let dt=Math.min(.065,(now-t.last)/1000);t.last=now
+ while(dt>0&&live){const h=Math.min(dt,1/180);towerStep(t,h);dt-=h}
+ towerDraw(t)
+ if(t.broken&&t.elapsed>2.04){
+  towerFinish(t)
+  if(t.paid===null&&!t.saved){
+   t.broken=false;t.level=0;t.cam=0;t.zoom=1;t.offer=nextFloor(1);t.blocks=[slab(0,'1.00×')];positionFloor(t)
+   towerDraw(t)
+   motion($('#tower'),[{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'none'}],450)
+  }
+ }
+ if(live)requestAnimationFrame(next=>towerTick(t,next))
+}
 act.onclick=()=>{
  menu()
+ if(live&&mode===4)return towerContinue()
  if(live)return mode===0?tick(true):finish(true)
  stake=+bet.value;bank=Math.round((bank-stake*(mode===1?count:1))*100)/100
+ if(mode===4){live=true;towers(tower.level?nextFloor(1):tower.offer);update();return}
  if(mode===3){spinOrbit();return}
  if(mode===1){
   if(!balls){alternative=0;roundTotal=0;roundCost=0;landed=0;launched=0;$('#result').classList.remove('plScore');words($('#result'),'×'+count)}
