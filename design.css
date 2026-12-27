@@ -1,0 +1,163 @@
+/* Odds — shared layout, controls and type. Scene-specific art stays with its game. */
+:root {
+  color-scheme: dark;
+  --bg: #090909;
+  --panel: #161616;
+  --tag: #191919;
+  --selected: #262626;
+  --text: #fafafa;
+  --secondary: #bbb;
+  --muted: #999;
+  --hairline: #ffffff12;
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --stage-height: min(404px,96vw);
+  --tag-height: 25px;
+  --tag-padding: 10px;
+  --tag-radius: 8px;
+  --tag-font: 12px;
+  --action-height: 52px;
+  --action-radius: 15px;
+  --detail-font: 13px;
+  --score-size: clamp(31px,8.8vw,42px);
+  --score-height: clamp(54px,14vw,66px);
+  --ease: cubic-bezier(.22,.85,.3,1);
+  --slide: 340ms var(--ease);
+  --digits: 360ms cubic-bezier(.21,1.32,.36,1);
+}
+* { box-sizing:border-box }
+body,button,input,svg text { font-family:var(--font);font-variant-numeric:tabular-nums }
+body { margin:0;background:var(--bg);color:var(--text);font-size:14px;font-weight:500;
+  display:grid;place-items:center;min-height:100svh;letter-spacing:-.02em }
+main { width:min(460px,92vw);position:relative;padding:16px 0 48px }
+#stage { position:relative;display:grid;grid-template:100% / 100%;place-items:center;height:var(--stage-height);margin:14px 0 16px }
+#stage>svg { width:100%;height:100%;min-height:0;overflow:visible }
+footer { max-width:420px;margin:auto }
+nav,.bar,.field,.row,button,.balance { display:flex;align-items:center;justify-content:center }
+button,input { font:inherit;color:inherit;border:0;background:none;outline-offset:3px }
+button { cursor:pointer;touch-action:manipulation;gap:7px;height:37px;padding:0 15px;
+  border-radius:12px;color:var(--muted);font-weight:550;transition:transform .35s var(--ease),color .18s,filter .18s }
+button:enabled:hover { filter:brightness(1.18);color:white }
+button:enabled:active { transform:scale(.94,.9);transition-duration:80ms }
+button:disabled { cursor:default }
+button:focus-visible,.field:has(input:focus-visible) { outline:2px solid #aaa;outline-offset:2px }
+button svg,.balance svg { width:17px;height:17px }
+button[hidden],#tools[hidden],#gameTools[hidden],.variants[hidden] { display:none }
+
+/* Four equal slots. The selected pill and the incoming tabs move together. */
+nav { margin:auto;position:relative;isolation:isolate;border-radius:30px;background:#141414;
+  width:min(100%,394px);height:47px;padding:5px;overflow:hidden;justify-content:flex-start }
+nav::before { content:"";position:absolute;z-index:-1;top:5px;left:0;height:37px;width:var(--w);
+  transform:translateX(var(--left));background:#2b2b2b;border-radius:22px;transition:transform var(--slide),width var(--slide) }
+nav button { flex:0 0 25%;padding:0;min-width:0;font-size:13px;letter-spacing:-.025em }
+nav button svg { flex:none;transition:transform var(--slide) }
+nav button.on { color:white }
+nav button.on svg { transform:scale(1.1) }
+
+/* Score. The mask extends past each glyph without changing the advance. */
+.readout,.score,.orbitScore { position:absolute;pointer-events:none;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums }
+.readout,.score { top:0 }
+.orbitScore { display:grid;justify-items:center;--score-size:clamp(28px,8vw,38px) }
+.orbitScore #result { width:8ch }
+.score { --score-size:clamp(40px,11vw,52px);--score-height:clamp(60px,16vw,74px) }
+.readout:has(+ #grid) { --score-height:min(13vw,58px);--score-size:min(8.4vw,39px) }
+#result { display:flex;align-items:center;justify-content:center;height:var(--score-height);
+  font-size:var(--score-size);line-height:1.12;font-weight:600;letter-spacing:0;overflow:visible }
+#num { display:inline-flex;align-items:center;flex:none;vertical-align:middle;letter-spacing:0;
+  height:1.12em;line-height:1.12;transform-origin:center;transition:font-size var(--digits);
+  color:var(--text);padding-inline:.08em }
+#num .digit { position:relative;display:block;flex:none;height:1.12em;width:calc(1ch + .16em);
+  margin-inline:-.07em;overflow:hidden;text-align:center;
+  mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent) }
+#num .dot { width:.46em }
+.digit b { font-weight:inherit;position:absolute;inset:0;display:block }
+#result small { font-size:.65em;color:#aaa;margin-left:4px;flex:none }
+#status,#detail,.orbitScore>span { color:var(--secondary);font-size:var(--detail-font);line-height:1.4;
+  letter-spacing:-.015em;display:block;font-weight:500 }
+.miss { color:var(--muted);font-size:inherit;font-weight:450 }
+
+/* Common inline picker, including Crash auto-collect. */
+#tools,#gameTools { height:39px;margin-bottom:44px;padding-bottom:12px;border-bottom:1px solid var(--hairline);
+  position:relative;display:flex;align-items:center;gap:6px;z-index:4;color:var(--muted);font-size:var(--tag-font) }
+.choice,#autoWrap { position:relative;height:var(--tag-height);flex:none;transition:opacity .16s,transform var(--slide) }
+.choice::before,#autoWrap { background:var(--tag);border-radius:var(--tag-radius) }
+.choice::before { content:"";position:absolute;inset:0 auto 0 0;width:100%;transition:width var(--slide) }
+#autoWrap { order:-1;width:var(--tag-width,70px);overflow:hidden;transition:width var(--slide);max-width:100% }
+#tools.expanded #autoWrap { width:var(--options-width) }
+#autoBtn,.chip,#impulse,#splitGravity,.variants button,#options button {
+  flex:none;white-space:nowrap;position:relative;font-size:var(--tag-font);font-weight:500;
+  height:var(--tag-height);padding:0 var(--tag-padding);border-radius:var(--tag-radius);
+  letter-spacing:-.02em;gap:5px;transition:opacity .16s,transform .2s,color .18s }
+#impulse,#splitGravity { background:var(--tag) }
+#autoBtn { width:max-content }
+#autoBtn.active #goal,.chip b { font-weight:500;color:#ddd }
+#autoBtn:disabled,.chip:disabled,#impulse:disabled,#splitGravity:disabled { opacity:.65 }
+#options,.variants { display:flex;align-items:center;position:absolute;inset:0 auto auto 0;
+  width:max-content;padding:2px;gap:2px;max-width:100%;overflow:auto;scrollbar-width:none }
+.variants { max-width:min(420px,92vw) }
+#options { transition:opacity .16s,visibility .16s;visibility:hidden;opacity:0 }
+#tools.expanded #options { visibility:visible;opacity:1 }
+.variants button,#options button { height:calc(var(--tag-height) - 4px);border-radius:6px;padding-inline:10px }
+.variants .chosen,#options .selected { background:var(--selected);color:#ddd }
+.choice.unfold { z-index:3;transform:translateX(var(--shift)) }
+.choice.unfold::before { width:var(--open) }
+.unfold .chip,.expanded #autoBtn,.covered { opacity:0;pointer-events:none }
+.choice.covered { visibility:hidden }
+
+/* History is right-aligned. Reserve a fully opaque slot for the last round. */
+#past { flex:1;min-width:0;transition:opacity .18s }
+.expanded #past { opacity:0 }
+.history { display:flex;align-items:center;flex:1;min-width:0;gap:12px;justify-content:flex-end;
+  overflow:hidden;height:var(--tag-height);color:var(--muted);white-space:nowrap;
+  mask-image:linear-gradient(90deg,transparent 10%,#000 max(1px,calc(100% - 54px)));
+  transition:opacity .18s,margin-left var(--slide) }
+.history span { flex:none }
+.history span:last-child { color:var(--text);font-weight:600 }
+.picking #mineHistory { margin-left:var(--clearance,0px) }
+
+/* Balance and actions stay on the same baseline in every game. */
+footer { display:flow-root }
+.bar { justify-content:space-between;color:var(--muted);font-size:13px;gap:10px;margin:0 0 9px }
+.balance { order:-1;gap:6px;color:#e6e6e6 }
+.balance svg { color:#c4c4c4 }
+.balance button { padding:2px;height:24px }
+.balance button svg { color:#878787;width:14px }
+.row { gap:10px }
+.field,#action,#collectFloor { height:var(--action-height);border-radius:var(--action-radius);min-width:0 }
+.field { flex:1;gap:4px;padding:6px;background:var(--panel) }
+.field button { width:36px;height:36px;flex:none;padding:0;border-radius:10px;background:#242424;font-size:13px;color:#ddd }
+.field input { width:0;flex:1;padding-left:10px;font-size:17px;font-weight:600;appearance:textfield;outline:none }
+input::-webkit-inner-spin-button { display:none }
+#action,#collectFloor { width:47%;padding:0 4px;font-size:15px;letter-spacing:-.025em;
+  font-weight:600;white-space:nowrap;overflow:hidden }
+#action,#action:enabled:hover { color:#111;background:linear-gradient(#fff,#e4e4e4);box-shadow:inset 0 0 0 1px #fff8,0 2px 8px #0004 }
+.row button:disabled { opacity:.5 }
+#action:has(#amount) { display:grid;grid-template-columns:max-content 7ch;gap:8px;letter-spacing:0 }
+#amount { display:block;width:7ch;text-align:right;transform-origin:right }
+#collectFloor,.deciding .field { display:none }
+.deciding #collectFloor { display:flex;flex:1;background:#252525;color:#eee }
+.deciding :is(#collectFloor,#action) { font-size:clamp(12px,3.35vw,14px);padding:0 3px }
+
+@media(max-height:760px) {
+  :root { --stage-height:min(350px,85vw);--score-size:min(8.2vw,36px);--score-height:min(12.8vw,52px) }
+  #grid { max-width:300px }
+  .readout:has(+ #grid) { --score-height:min(12.8vw,52px);--score-size:min(8.2vw,36px) }
+}
+@media(max-width:420px) {
+  :root { --tag-font:11px;--tag-padding:6px;--detail-font:12px }
+  .history { gap:8px }
+}
+@media(max-width:390px) {
+  nav button { font-size:12px;gap:4px }
+  nav button svg { width:14px }
+  #action:has(#amount) { font-size:clamp(11px,3.5vw,13px);gap:4px }
+}
+@media(max-width:350px) {
+  :root { --tag-padding:5px;--tag-font:11px }
+  #gameTools { gap:3px }
+  #gameTools:has(#plHistory) .chip { font-size:10px;gap:3px;padding-inline:4px }
+  nav button { font-size:11px;gap:3px }
+  .deciding :is(#collectFloor,#action) { font-size:11px }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important;transition:none!important }
+}
