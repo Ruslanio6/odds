@@ -81,6 +81,30 @@
 #gravity+.spectator{width:100%}
 .charge{width:4px;height:10px;transform:skew(-15deg);border-radius:2px;background:#eee;transition:background .25s}
 .charge.spent{background:#343434}
+.warpScore{position:absolute;top:min(50%,calc(100% - 218px));transform:translateY(-50%);text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;--score-size:54px;--score-height:78px}
+#stage>.warpTrack{position:absolute;bottom:0;height:auto;width:100%;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 16% 84%,transparent);font-variant-numeric:tabular-nums}
+.warpScore #detail{display:flex;gap:6px;justify-content:center}
+#warpTime{color:var(--muted);min-width:5ch;text-align:left}
+#gameTools [data-skill] .charge,.warpUsed .charge{margin-left:3px}
+#warpDouble,#warpOriginal{opacity:0;transition:opacity .32s}
+.reversed #warpDouble,.reversed #warpOriginal{opacity:1}
+#warpDouble text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.warpUsed{display:inline-flex;align-items:center}
+.warpScore{transition:translate .45s ease}
+#stage:has(#warpPlane.reversed) .warpScore{translate:0 -18px}
+#warpPlane{transform-origin:224px 19.5px;transition:transform .42s cubic-bezier(.3,.02,.18,1)}
+#warpPlane.reversed{transform:scaleY(-1)}
+#warpPlane.reversed text{transform-box:fill-box;transform-origin:center;scale:1 -1}
+.warpTrack.boosting #warpLine{stroke-width:2.2;filter:drop-shadow(0 0 3px #ffffff90)}
+.warpTrack.boosting #warpHead{filter:drop-shadow(0 0 5px white)}
+#warpLine{transition:stroke-width .25s,filter .25s}
+#warpHint{font-variant-numeric:tabular-nums}
+.warpCompare{position:absolute;top:2px;display:grid;grid-template-columns:1fr auto 1fr;gap:2px 14px;text-align:center;pointer-events:none;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--muted);opacity:0;translate:0 4px;transition:opacity .18s,translate .22s}
+.warpCompare b{color:var(--text);font-weight:500}
+main:has([data-skill="invert"]:is(:hover,:focus-visible)) .warpCompare,.warpCompare.active{opacity:1;translate:0 0}
+@media(prefers-reduced-motion:reduce){.warpCompare{transition:none}}
+#warpEven,#warpLine,#warpHead{transition:opacity .35s}
+.watch :is(#warpLine,#warpHead){opacity:.48}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav aria-label="Игры"></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip" class="history" aria-label="История Crash"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="mode===5?gravityTake():towerTake()"></button><button id="action"></button></div></footer></main>
 <script>
@@ -92,8 +116,9 @@ const icons=['M2 10L22 2l-8 20-3-9zM11 13L22 2','M12 4h.1M8 11h.1M16 11h.1M4 18h
 icons.push('M21 12a9 9 0 1 1-9-9M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
 icons.push('M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z')
 icons.push('M19 6C14 0 2 6 3 14c1 8 14 10 18 1 3-8-10-12-13-5-2 6 7 8 8 3 1-3-3-4-4-2')
+icons.push('M2 6l7 4M2 18l7-4M22 6l-7 4M22 18l-7-4M12 2v5M12 17v5M12 12h.01')
 let firstTab=0
-const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity]]
+const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity],['Warp',warp]]
 $('nav').innerHTML=games.map(([name],i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function motion(el,frames,duration=400,delay=0){
@@ -118,8 +143,8 @@ tools.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
  $('#autoBtn').classList.toggle('active',auto)
  menu()
 })
-// All six games share the same precision and rendering policy.
-const multiplierPrecision=[2,1,2,1,2,2]
+// All games share the same precision and rendering policy.
+const multiplierPrecision=[2,1,2,1,2,2,2]
 function renderHistory(selector,game){
  const strip=$(selector)
  if(!strip)return
@@ -147,15 +172,19 @@ function payoutLine(node,amount,missed=0,label='Забрано'){
  }
  diff.textContent=' · Упустили '+money(missed)
 }
-function counter(value,discrete=false){
- const node=$('#num')
+function counter(value,discrete=false,node=$('#num')){
+ const stakeDigits=node.id==='stakeDigits'
  if(node.dataset.value===value)return
  const prev=node.dataset.value||''
  node.dataset.value=value
  node.setAttribute('aria-label',value)
  if(prev.length!==value.length){
  node.innerHTML=Array.from(value,c=>'<span aria-hidden="true" class="digit '+(c==='.'?'dot':'')+'"><b>'+c+'</b></span>').join('')
- if(!prev)node.style.fontSize="1em"
+ if(!prev&&!stakeDigits)node.style.fontSize="1em"
+ if(stakeDigits&&prev&&!reduced.matches){
+  // When the digit count changes, only roll in the new value.
+  Array.from(node.children).forEach((cell,i)=>rollDigit(null,cell.lastChild,210,(value.length-1-i)*28))
+ }
  return
  }
  Array.from(value).forEach((c,i)=>{
@@ -169,11 +198,17 @@ function counter(value,discrete=false){
  fresh.animate([{transform:'translateY(9%)',opacity:.82},{transform:'none',opacity:1}],30)
  return
  }
- let duration=discrete?Math.max(110,210-i*22):i===value.length-2?115:210
- old.getAnimations().forEach(a=>a.cancel())
- old.animate([{transform:'none'},{transform:'translateY(-92%)',opacity:0}],duration).finished.then(()=>old.remove())
- fresh.animate([{transform:'translateY(86%)',opacity:.3},{transform:'translateY(-3%)',offset:.83},{transform:'none'}],{duration,easing:'cubic-bezier(.22,.65,.32,1)'})
+ const duration=stakeDigits?210:mode===6?95:discrete?Math.max(110,210-i*22):i===value.length-2?115:210
+ rollDigit(old,fresh,duration,stakeDigits?(value.length-1-i)*28:0)
  })
+}
+function rollDigit(old,fresh,duration,delay=0){
+ if(old){
+  old.getAnimations().forEach(a=>a.cancel())
+  const exit=old.animate([{transform:'none'},{transform:'translateY(-92%)',opacity:0}],{duration,delay,fill:'both'})
+  exit.onfinish=()=>old.remove()
+ }
+ fresh.animate([{transform:'translateY(86%)',opacity:.3},{transform:'translateY(-3%)',offset:.83},{transform:'none'}],{duration,delay,fill:'backwards',easing:'cubic-bezier(.22,.65,.32,1)'})
 }
 function joltDuration(atLevel){return Math.max(128,Math.min(306,1800/atLevel))}
 function jolt(loss,atLevel=level){
@@ -249,6 +284,9 @@ function multiplierScore(g,value,now,settled=false,precision=null){
  }else if(settled&&now-g.lastJolt>310){
   pulse($('#result'),.95)
  }
+}
+function cashBadge(id){
+ return `<g id="${id}" visibility="hidden"><rect x="-26" y="-35" width="52" height="21" rx="7" fill="#eee"/><text text-anchor="middle" y="-20" fill="#111" font-size="12" font-weight="600"></text></g>`
 }
 function flashShape(){
  return `<defs><radialGradient id="flare"><stop stop-color="white" stop-opacity=".94"/><stop offset=".32" stop-color="white" stop-opacity=".35"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>
@@ -344,6 +382,33 @@ function towerSkySpeed(){
  const rush=lift<1.1?lift*8*Math.exp(1-lift*8):0
  return 22+28*n+(410+105*n)*rush
 }
+// Signed radial velocity. Collapse the streaks to points before changing direction.
+const warpBrake=460,warpHold=350
+// Both abilities pause the flight clock only while the stars are at rest.
+function warpClock(w,now){
+ if(!w.skill)return now
+ const stop=w.usedAt+warpBrake
+ return now<stop?now:now<=stop+warpHold?stop:now-warpHold
+}
+function warpVelocity(ship,now,base){
+ if(!ship.skill)return base
+ const elapsed=Math.max(0,now-ship.usedAt)
+ // Coast, recoil, then settle with zero acceleration before the hold.
+ if(elapsed<warpBrake){
+  const t=elapsed/warpBrake
+  const envelope=(1-t)**3*(1+3*t)
+  const wave=Math.cos(2*Math.PI*t)
+  return ship.entrySpeed*envelope*(wave<0 ? .44*wave : wave)
+ }
+ const sinceLaunch=elapsed-warpBrake-warpHold
+ if(sinceLaunch<0)return 0
+ const launch=1-Math.max(0,1-sinceLaunch/80)**3
+ // Give early activations a visible kick even at low cruising speed.
+ const kick=2.4*Math.exp(-Math.max(0,sinceLaunch-80)/135)
+ if(ship.skill==='invert')return -(base+kick)*launch
+ const remaining=Math.max(0,Math.min(1,(ship.boostEnd-warpClock(ship,now))/350))
+ return launch*(base*(1+.85*remaining*remaining*(3-2*remaining))+kick)
+}
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
  if(mode===1||mode===2||mode===4){
@@ -376,12 +441,41 @@ function skyLoop(now){
  const cx=lens?(bounds?.left||0)+stage.offsetLeft+stage.offsetWidth/2:0
  const cy=lens?(bounds?.top||0)+stage.offsetTop+stage.offsetHeight/2+40*unit:0
  const rush=mode===4?towerStarWarp(now):null
+ const cruise=mode===6&&!reduced.matches
+ const ship=cruise&&trip?.running?trip:null
+ const drive=ship?.progress||0
+ if(ship){
+  const ramp=Math.min(1,drive/.4)
+  const base=ship.initialSpeed+(5.52-ship.initialSpeed)*ramp*ramp*(3-2*ramp)
+  thrust=warpVelocity(ship,now,base)
+ }else thrust+=((cruise ? .16 : 0)-thrust)*(1-Math.exp(-dt*6))
+ const view=cruise?stage.getBoundingClientRect():null
+ const drift=ship?(1.2+5*drive**4)*Math.min(1,Math.abs(thrust)):0
+ const vx=view?view.left+view.width/2+drift*Math.sin(now*.016):0
+ const vy=view?view.top+Math.min(view.height/2,view.height-218)+drift*Math.cos(now*.012):0
+ const impact=cruise&&!reduced.matches?trip?.impact:null
+ const impactAge=impact?(now-impact.at)/1000:Infinity
  const rect=mode===3?stage.getBoundingClientRect():null
  if(rect){ctx.save();ctx.beginPath();ctx.rect(0,0,innerWidth,innerHeight);ctx.clip()}
  for(let star of stars){
  let {z,phase}=star
  let delta=speed*z*dt*(1-lensMix)*skyRateFactor
- if(mode===4)star.y+=delta*(.4+z*.8);else{star.x-=delta*.85;star.y+=delta*.53}
+ if(cruise){
+  const advance=dt*thrust*(.55+z*.86)*(1-lensMix)
+  star.x+=(star.x-vx)*advance;star.y+=(star.y-vy)*advance
+  if(thrust<0&&ship?.skill==='invert'&&now-ship.usedAt>warpBrake+warpHold&&Math.hypot(star.x-vx,star.y-vy)<45){
+   // Re-enter at the perimeter once a receding star has faded into the centre.
+   const edge=Math.random()*2*(skyW+skyH)
+   if(edge<2*skyW){
+    star.x=edge%skyW;star.y=edge<skyW?0:skyH
+   }else{
+    star.y=(edge-2*skyW)%skyH;star.x=edge<2*skyW+skyH?0:skyW
+   }
+  }else if(star.x<0||star.y<0||star.x>skyW||star.y>skyH){
+   const angle=Math.random()*Math.PI*2,r=35+Math.random()**2*Math.min(skyW,skyH)*.31
+   star.x=vx+r*Math.cos(angle);star.y=vy+r*Math.sin(angle)
+  }
+ }else if(mode===4)star.y+=delta*(.4+z*.8);else{star.x-=delta*.85;star.y+=delta*.53}
  if(star.x>innerWidth+20)star.x=-15
  if(star.y< -20)star.y=innerHeight+15
  if(star.x< -20){star.x=innerWidth+15;star.y=Math.random()*innerHeight}
@@ -454,6 +548,41 @@ function skyLoop(now){
  }
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
+ if(cruise){
+  let flash=0
+  if(impactAge>=0&&impactAge<1.15){
+   const rx=x-impact.x,ry=y-impact.y,r=Math.hypot(rx,ry)||1
+   const local=impactAge-r/1150
+   if(local>0){
+    const wave=local*15*Math.exp(1-local*15)
+    flash=wave*Math.exp(-r/560)*impact.power
+    const impulse=flash*(38+42*z)*Math.cos(local*9)/r
+    x+=rx*impulse;y+=ry*impulse
+   }
+  }
+  const dx=x-vx,dy=y-vy,d=Math.hypot(dx,dy)||1
+  const tail=d*Math.abs(thrust)*.058*z
+  const radius=1-Math.sign(thrust)*tail/d
+  const tx=vx+radius*dx,ty=vy+radius*dy
+  ctx.globalAlpha*=Math.min(1,Math.max(0,(d-46)/148))
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha+flash*.95*Math.min(1,Math.max(0,(d-68)/92)))
+  ctx.lineWidth=.55+z*Math.min(1.5,d/360)+flash*1.6
+  // Crossfade the point and its trail continuously through both zero crossings.
+  const mix=Math.min(1,tail/10),streak=mix*mix*(3-2*mix)
+  const alpha=ctx.globalAlpha
+  if(streak<1){
+   ctx.globalAlpha=alpha*(1-streak)
+   ctx.fillStyle='#fff'
+   ctx.beginPath();ctx.arc(x,y,.48*(1-streak)+ctx.lineWidth*.48,0,Math.PI*2);ctx.fill()
+  }
+  if(streak>0){
+   ctx.globalAlpha=alpha*streak
+   const fade=ctx.createLinearGradient(tx,ty,x,y)
+   fade.addColorStop(0,'#ffffff00');fade.addColorStop(1,'#fff');ctx.strokeStyle=fade
+   ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();ctx.strokeStyle='#fff'
+  }
+  continue
+ }
  let streakX=0,streakY=0
  if(rush){
   const dx=x-rush.x,dy=y-rush.y,d=Math.max(1,Math.hypot(dx,dy))
@@ -547,6 +676,7 @@ function update(){
  for(let e of [bet,$('#half'),$('#twice')])e.disabled=live
  $('#reset').disabled=live||balls>0
  extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
+ if(mode===6){act.parentElement.classList.remove('deciding');warpUI(invalid);return}
  if(mode===3&&live){act.disabled=true;act.textContent='Вращение…';return}
  if(mode===1){
   invalid=invalid||+bet.value*count>bank
@@ -590,10 +720,38 @@ function update(){
  else act.firstChild.textContent=caption
 
 }
-bet.oninput=update
-$('#half').onclick=()=>{bet.value=Math.max(1,Math.floor(+bet.value/2));update()}
-$('#twice').onclick=()=>{bet.value=Math.max(1,Math.min(Math.floor(bank),2*+bet.value));update()}
-$('#reset').onclick=()=>{pendingRound=null;bank=1000;bet.value=10;historyLog=[];show(mode)}
+// Use the same clipped cells as the multiplier. Editing stays native.
+const stakeDigits=document.createElement('span')
+stakeDigits.id='stakeDigits'
+stakeDigits.setAttribute('aria-hidden','true')
+bet.after(stakeDigits)
+function endStakeMotion(){
+ stakeDigits.hidden=true
+ stakeDigits.replaceChildren()
+ delete stakeDigits.dataset.value
+}
+endStakeMotion()
+function changeStake(value){
+ const previous=bet.value
+ bet.value=value
+ if(previous===bet.value)return
+ endStakeMotion()
+ if(reduced.matches||!/^\d+$/.test(previous)||!/^\d+$/.test(bet.value))return
+ counter(previous,true,stakeDigits)
+ counter(bet.value,true,stakeDigits)
+ stakeDigits.hidden=false
+ if(stakeDigits.offsetWidth>bet.clientWidth-12){endStakeMotion();return}
+ const current=stakeDigits.firstChild
+ Promise.allSettled(stakeDigits.getAnimations({subtree:true}).map(a=>a.finished)).then(()=>{
+  if(stakeDigits.firstChild===current)endStakeMotion()
+ })
+}
+bet.onfocus=endStakeMotion
+bet.oninput=()=>{endStakeMotion();update()}
+$('#half').onclick=()=>{changeStake(Math.max(1,Math.floor(+bet.value/2)));update()}
+$('#twice').onclick=()=>{changeStake(Math.max(1,Math.min(Math.floor(bank),2*+bet.value)));update()}
+$('#reset').onclick=()=>{pendingRound=null;bank=1000;changeStake(10);historyLog=[];show(mode)}
+
 function credit(x,s=stake){
  const value=Math.floor(s*x*100+1e-7)/100
  bank=Math.round((bank+value)*100)/100
@@ -638,7 +796,7 @@ function plane(){
  <g id="wake" opacity="0" fill="url(#plume)" pointer-events="none"><path/><path opacity=".64"/><path opacity=".95"/></g>
  <g id="dust" stroke="#fff" stroke-linecap="round"></g><g id="jet"><g id="paper"><path d="M-12 -11 L16 0 L-12 11Z" fill="url(#nose)"/></g><path id="cross" stroke="#eee" stroke-linecap="round" stroke-width="3" d="M-5 -5L5 5M5 -5L-5 5" opacity="0"/></g>
  ${flashShape()}
- <g id="pin" visibility="hidden"><rect x="-26" y="-35" width="52" height="21" rx="7" fill="#eee"/><text text-anchor="middle" y="-20" fill="#111" font-size="12" font-weight="600"></text></g>
+ ${cashBadge("pin")}
  </svg>
  <div class="score"><strong id="result"><span id="num"></span><small>×</small></strong><div id="status"></div></div>`
  counter('1.00')
@@ -800,13 +958,14 @@ function controls(){
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
- extra.innerHTML=mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ extra.innerHTML=mode===6?warpTools(options):mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span class="history" id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div class="history" id="plHistory" aria-label="Последние результаты"></div>')
   plHistory()
  }
- extra.querySelectorAll('.chip').forEach(btn=>btn.onclick=()=>{
+ extra.querySelectorAll('[data-skill]').forEach(btn=>btn.onclick=()=>warpUse(btn.dataset.skill))
+ extra.querySelectorAll('.chip[aria-expanded]').forEach(btn=>btn.onclick=()=>{
   let panel=btn.nextElementSibling,open=panel.hidden
 
    if(!open){closeChoices();return}
@@ -844,6 +1003,7 @@ function controls(){
    return
   }
   switch(btn.dataset.key){
+   case 'target':setWarpTarget(v);break
    case 'risk':risk=v;board();break
    case 'rows':rows=v;board();break
    case 'count':count=v;launched=0;words($('#result'),'×'+count);break
@@ -2517,8 +2677,450 @@ function gravityPaint(g,now,dt){
  }
 }
 
+// Warp. Schedule the rhythm independently of the destination. Normalizing
+// squared signal strength keeps longer flights from resolving much earlier.
+const warpSeconds=10,warpTargets=[1.5,2,3,5,10,50]
+let warpTarget=3,trip=null,thrust=0
+const warpNames={boost:'Форсаж',invert:'Разворот'}
+function warpTools(options){
+ const history='<div class="history" id="orbitPast" aria-label="История Warp"></div>'
+ const targets=warpTargets.map(v=>[v,v+'×'])
+ if(!live)return options('Цель','target',targets,warpTarget)+history
+ if(trip.skill||trip.paid!==null){
+  const name=trip.skill?warpNames[trip.skill]:'Просмотр'
+  return `<div class="choice"><span class="chip warpUsed">${name} <b id="warpCourse"></b>${trip.skill?'<i class="charge spent" aria-hidden="true"></i>':''}</span></div>`+history
+ }
+ const tag=(key,title,hint)=>`<div class="choice"><button class="chip" data-skill="${key}" title="${title}">${warpNames[key]}<b${key==='invert'?' id="warpHint"':''}>${hint}</b><i class="charge" aria-hidden="true"></i></button></div>`
+ return tag('boost','Усилить колебания на 3 секунды. Исход сохранится','3 с')+
+  tag('invert','Поменять исход на противоположный. Призрачный шарик покажет полёт без разворота','')+history
+}
+function warpAvailability(w){
+ if(!live)return
+ const info=$('#warpCourse')
+ if(info){
+  const left=w.boostEnd-warpClock(w,performance.now())
+  const target=w.target<.005?'<0.01':w.target.toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:w.target<1?2:0})
+  const text=left>0?(left/1000).toFixed(1).replace('.',',')+' с':target+'×'
+  if(info.textContent!==text)info.textContent=text
+  return
+ }
+ const hint=$('#warpHint')
+ if(hint){
+  const inverse=w.target*w.p/(1-w.p)
+  const payout=(inverse<.005?'<0.01':inverse.toFixed(2))+'×'
+  const text='цель '+payout
+  if(hint.textContent!==text){
+   hint.textContent=text
+   $('#turnPayout').textContent=payout
+  }
+ }
+ extra.querySelectorAll('[data-skill]').forEach(btn=>{
+  btn.disabled=!!w.transfer||(btn.dataset.skill==='invert'&&(w.p<=0||w.p>=1))
+ })
+}
+function refreshWarpTools(w){
+ closeChoices()
+ controls()
+ renderHistory('#orbitPast',6)
+ warpAvailability(w)
+ extra.querySelectorAll('.choice').forEach((el,i)=>revealOption(el,w.skill?2:i))
+}
+function warpUse(skill){
+ const w=trip,now=performance.now()
+ if(mode!==6||!live||w.transfer||w.skill||w.paid!==null||now>=w.start+warpSeconds*1000)return
+ const value=w.p*w.target,i=w.index,n=w.n-i
+ if(skill!=='boost'&&skill!=='invert')return
+ if(skill==='invert'&&(w.p<=0||w.p>=1))return
+ const past=w.path.slice(0,i+1)
+ if(skill==='boost'){
+  // Use stronger signals for three seconds without changing the hidden outcome.
+  const future=warpRoute(w.target,n,rnd,w.p,w.path[w.n],true)
+  w.path.splice(i+1,n,...future.slice(1))
+  w.boostEnd=Math.min(w.start+warpSeconds*1000,now+3000)
+  w.boostIndex=i
+  $('.warpTrack').classList.add('boosting')
+ }else{
+  w.original={path:w.path,target:w.target}
+  w.path=w.path.map(p=>1-p)
+  w.target=value/w.path[i]
+  $('#warpPlane').classList.add('reversed')
+  $('.warpCompare').classList.add('active')
+  w.p=w.path[i]
+  if(!reduced.matches)w.remap={at:now,past}
+  warpGuide(w.target)
+ }
+ const ghosts=[]
+ if(!reduced.matches){
+  for(const item of extra.querySelectorAll('.choice:not(.covered):not(.unfold)')){
+   const ghost=item.cloneNode(true)
+   ghost.inert=true
+   ghost.style.cssText='position:absolute;left:'+item.offsetLeft+'px;pointer-events:none'
+   ghost.querySelector('.variants')?.remove()
+   ghost.querySelectorAll('button').forEach(btn=>btn.removeAttribute('data-skill'))
+   ghosts.push(ghost)
+  }
+ }
+ w.entrySpeed=thrust;w.skill=skill;w.usedAt=now
+ refreshWarpTools(w)
+ for(const ghost of ghosts){
+  extra.append(ghost)
+  ghost.animate([{opacity:.7},{opacity:0,transform:'translateY(-6px) scale(.92)'}],155).onfinish=()=>ghost.remove()
+ }
+ warpDetail(w)
+ hit($('#warpHead'),14,48)
+ pulse($('#result'),.94)
+}
+function warpGuide(value){
+ const guide=$('#warpEven'),old=getComputedStyle(guide).transform
+ guide.style.opacity=value<1?'0':'1'
+ guide.setAttribute('transform','translate(0 '+(60-112/Math.max(1,value))+')')
+ glideWarp(guide,old)
+}
+function warpRoute(target,n,random=rnd,p=.97/target,win=random()<p,boost=false){
+ const path=[p]
+ const signals=[]
+ let energy=0
+ for(let start=1;start<n;){
+  const duration=24+Math.floor(random()*26)
+  const width=4+random()*5
+  const peak=start+duration*(.26+.26*random())
+  const tilt=random()<.5?1:-1
+  const amplitude=.8+random()*.55
+  const end=Math.min(n,start+duration)
+  for(let i=start;i<end;){
+   const surge=Math.exp(-.5*((i-peak)/width)**2)
+   const weight=(.19+amplitude*surge)*(1+.8*(i/n)**3)
+   signals.push({i,weight,bias:.5+tilt*(.1+.12*surge)})
+   energy+=weight*weight
+   i+=boost&&i<=60?2:surge>.45?2:4
+  }
+  start=end
+ }
+ // Asymmetric signals give small runs and occasional larger corrections.
+ // Update by their exact likelihood ratios. The expected quote stays unchanged.
+ let odds=Math.log(p/(1-p)),k=0
+ for(let i=1;i<n;i++){
+  if(signals[k]?.i===i){
+   const {weight,bias}=signals[k++]
+   const base=Math.hypot(weight*Math.sqrt(1.12/energy),.49/Math.sqrt(n-i+2))
+   const strength=boost&&i<=60?Math.max(.13,base*2.3):base
+   const shift=Math.min(.24,strength*Math.sqrt(bias*(1-bias)))
+   const a=bias+shift,b=bias-shift
+   const up=random()<(win?a:b)
+   odds+=up?Math.log(a/b):Math.log((1-a)/(1-b))
+  }
+  path.push(1/(1+Math.exp(-odds)))
+ }
+ path.push(+win)
+ return path
+}
+// The tape travels 60 SVG units per second, independent of quote updates.
+const warpGap=2,warpGapWidth=warpGap*60
+function glideWarp(el,from){
+ if(!from||reduced.matches)return
+ el.getAnimations().forEach(a=>a.cancel())
+ const to=getComputedStyle(el).transform
+ if(from!==to)el.animate([{transform:from},{transform:to}],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)'})
+}
+function setWarpTarget(value){
+ warpTarget=value
+ warpGuide(value)
+ if(trip.progress===1)return
+ const w=trip
+ w.target=value
+ w.p=w.path[0]=.97/value
+ const head=$('#warpHead'),before=getComputedStyle(head).transform
+ warpTrace(w,0,0)
+ glideWarp(head,before)
+}
+function warpRuler(restart){
+ let ticks='',labels=''
+ for(let j=-40;j<=warpSeconds*10+40;j++){
+  const x=j*6,major=j%10===0
+  const next=j/10-warpSeconds-warpGap
+  const seconds=j<0&&restart?-warpGap-j/10:j>warpSeconds*10?warpSeconds-next:warpSeconds-j/10
+  const inside=seconds>=0&&seconds<=warpSeconds
+  ticks+=`<path d="M${x} 70v${major?11:j%5?4:7}" stroke="white" opacity="${!inside ? .09 : major ? .64 : .25}"/>`
+  if(major&&inside)labels+=`<text x="${x}" y="98" fill="${seconds?'#999':'#fff'}">${seconds} с</text>`
+ }
+ return ticks+labels
+}
+function warp(run=false){
+ const previous=run&&trip?.progress===1?trip:null
+ const oldGuide=run?getComputedStyle($('#warpEven')).transform:null
+ const transfer=previous&&!reduced.matches?320:0
+ const n=warpSeconds*20
+ const w=trip={n,target:warpTarget,initialSpeed:Math.max(.16,thrust),path:run?warpRoute(warpTarget,n):[.97/warpTarget],running:run,
+  start:performance.now()+transfer,transfer,index:-1,paid:null,progress:0,p:.97/warpTarget,level:1,lastJolt:-Infinity,joltDuration:0,previousY:previous?.y,previousLength:previous?.n}
+ stage.innerHTML=`<div class="warpCompare"><span>Без разворота</span><span></span><span>С разворотом</span>
+ <span>0×</span><span>→</span><b id="turnPayout"></b>
+ <span>${warpTarget}×</span><span>→</span><b>0×</b></div>
+ <div class="warpScore"><strong id="result"><span id="num"></span><small>×</small></strong><span id="detail"><span id="warpPayout"></span><span id="warpTime"></span></span></div>
+ <svg class="warpTrack" viewBox="0 -66 448 171" aria-hidden="true">
+ <defs><linearGradient id="warpTrail" gradientUnits="userSpaceOnUse" x1="-220" x2="0">
+ <stop stop-color="white" stop-opacity=".02"/><stop offset=".64" stop-color="white" stop-opacity=".44"/><stop offset="1" stop-color="white"/></linearGradient>
+ <linearGradient id="warpOldTrail" href="#warpTrail"/>
+ <linearGradient id="haze" x2="0" y2="1"><stop stop-color="white" stop-opacity=".13"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>
+ <g id="warpPlane">
+ <g id="warpEven" transform="translate(0 ${60-112/warpTarget})">
+  <path d="M0 0H348M374 0H448" stroke="#ffffff4d" stroke-dasharray="3 5" stroke-linecap="round"/>
+  <text x="361" y="4" fill="#aaa" text-anchor="middle" font-size="11">1×</text>
+ </g>
+ <path d="M0 70H448" stroke="#ffffff28"/>
+ <g id="warpTape" text-anchor="middle" font-size="12">
+ <g id="warpTicks">${warpRuler(previous)}</g>
+ ${previous?`<path id="warpOld" transform="translate(${-previous.n*3-warpGapWidth} 0)" d="${previous.line}" stroke="url(#warpOldTrail)" fill="none" stroke-width="1.6"/>`:''}
+ <path id="warpOriginal" stroke="url(#warpTrail)" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="3 4" stroke-linecap="round" fill="none"/>
+ <path id="warpFill" fill="url(#haze)"/><path id="warpLine" fill="none" stroke="url(#warpTrail)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle id="warpPin" r="3" fill="#fff" visibility="hidden"/>
+ </g>
+ <path id="warpGuide" stroke="#ffffff55" stroke-dasharray="2 4"/>
+ <path d="M224 64V81" stroke="white" stroke-width="2" stroke-linecap="round"/>
+ <g id="warpDouble"><circle r="6.5" fill="#ffffff10"/><circle r="3.5" fill="#999"/>
+ <text x="11" y="4" font-size="11" fill="#aaa" id="warpAlternative"></text></g>
+ <g id="warpHead"><g><circle r="12" fill="#ffffff0e"/><circle r="7" fill="#ffffff23"/><circle r="4" fill="white"/></g></g>
+ <g id="warpBurst">${flashShape()}</g>
+ ${cashBadge("warpBadge")}</g></svg>`
+ if(previous?.skill==='invert'&&!reduced.matches){
+  const plane=$('#warpPlane')
+  plane.animate([{transform:'scaleY(-1)'},{transform:'scaleY(1)'}],{duration:transfer,easing:'ease-in-out'})
+  for(const text of plane.querySelectorAll('text')){
+   text.style.transformBox='fill-box';text.style.transformOrigin='center'
+   text.animate([{scale:'1 -1'},{scale:'1 1'}],{duration:transfer,easing:'ease-in-out'})
+  }
+ }
+ glideWarp($('#warpEven'),oldGuide)
+ renderHistory('#orbitPast',6)
+ warpPaint(w,0,w.start-transfer)
+ if(run)requestAnimationFrame(now=>warpTick(w,now))
+}
+function warpQuote(w){
+ return Math.floor(stake*w.target*w.p*100+1e-7)/100
+}
+function warpDetail(w){
+ const x=w.p*w.target
+ const amount=w.running||w.progress?warpQuote(w):Math.floor((+bet.value||0)*x*100+1e-7)/100
+ const detail=$('#warpPayout')
+ if(w.paid!==null)payoutLine(detail,w.paid,amount-w.paid)
+ else detail.textContent=money(amount)
+ if($('#amount'))$('#amount').textContent=money(amount)
+}
+function warpTrace(w,offset,i,landingY,clock=performance.now()){
+ const first=Math.max(0,i-78)
+ const start=first*3
+ // Smooth the trace with revealed samples only. The quote itself is unchanged.
+ // Blend the samples once so the ball and the trace stay connected.
+ const blend=w.remap?Math.max(0,1-(clock-w.remap.at)/420)**3:0
+ if(!blend)w.remap=null
+ const sample=k=>{
+  const index=Math.max(0,k),p=w.path[index]
+  if(!blend)return p
+  const past=w.remap.past
+  return p+(past[Math.min(index,past.length-1)]-p)*blend
+ }
+ const height=j=>j>w.boostIndex&&j<=w.boostIndex+60
+  ?60-112*(.87*sample(j-1)+.13*sample(j-2))
+  :60-112*(.55*sample(j-1)+.35*sample(j-2)+.10*sample(j-3))
+ const x=i*3
+ const u=i===w.n?0:(offset-x)/3
+ function trace(at,landing){
+  let line='M'+start+' '+at(first)
+  for(let j=first;j<i;j++){
+   const end=(j+1)*3,mid=end-1.5
+   line+='C'+mid+' '+at(j).toFixed(2)+' '+mid+' '+at(j+1).toFixed(2)+' '+end+' '+at(j+1).toFixed(2)
+  }
+  const from=at(i),next=at(i+1)
+  const y=landing??(from+(next-from)*(reduced.matches?1:u*u*(3-2*u)))
+  const middle=(offset+x)/2
+  line+='C'+middle+' '+from+' '+middle+' '+y+' '+offset+' '+y
+  return {line:offset<0?'':line,y}
+ }
+ const {line,y}=trace(height,landingY??(i===w.n&&reduced.matches?60-112*w.path[i]:undefined))
+ if(w.original){
+  // Replay the untouched first route in its original scale, with no second draw.
+  const p=k=>w.original.path[Math.max(0,k)]
+  const originalHeight=j=>60-112*(.55*p(j-1)+.35*p(j-2)+.10*p(j-3))
+  const ghost=trace(originalHeight,i===w.n?8-y:undefined)
+  $('#warpOriginal').setAttribute('d',ghost.line)
+  $('#warpDouble').setAttribute('transform',`translate(224 ${ghost.y})`)
+  const alternative=Math.floor(p(i)*w.original.target*100+1e-7)/100
+  const label=$('#warpAlternative'),text='Без разворота '+alternative.toFixed(2)+'×'
+  if(label.textContent!==text)label.textContent=text
+ }
+ w.line=line;w.y=y;w.x=offset
+ $('#warpLine').setAttribute('d',line)
+ $('#warpFill').setAttribute('d',line?line+'V70H'+start+'Z':'')
+ $('#warpGuide').setAttribute('d',`M224 ${y}V64`)
+ $('#warpHead').setAttribute('transform',`translate(224 ${y})`)
+}
+function placeWarpBadge(w,offset){
+ const x=224+w.cashX-offset
+ $('#warpBadge').setAttribute('transform',`translate(${x} ${w.cashY})`)
+}
+function warpPaint(w,t,now){
+ const i=Math.floor(t*w.n),elapsed=t*warpSeconds
+ if(w.original&&now-w.usedAt>2400)$('.warpCompare').classList.remove('active')
+ if(w.boostEnd&&now>=w.boostEnd)$('.warpTrack').classList.remove('boosting')
+ w.progress=t
+ const remaining=w.transfer?Math.min(1,Math.max(0,(w.start-now)/w.transfer)):0
+ const shift=remaining*remaining*(3-2*remaining)
+ const offset=shift?-warpGapWidth*shift:(reduced.matches?i*3:elapsed*60)
+ $('#warpTape').setAttribute('transform',`translate(${224-offset} 0)`)
+ $('#warpTrail').setAttribute('gradientTransform',`translate(${offset} 0)`)
+ if(w.previousLength)$('#warpOldTrail').setAttribute('gradientTransform',`translate(${offset+w.previousLength*3+warpGapWidth} 0)`)
+ const jumpY=shift?w.previousY*shift+(60-112*w.path[0])*(1-shift):undefined
+ warpTrace(w,offset,i,jumpY,now)
+ if(w.paid!==null)placeWarpBadge(w,offset)
+ const time='· '+(Math.ceil((warpSeconds-elapsed)*10)/10).toFixed(1).replace('.',',')+' с'
+ if($('#warpTime').textContent!==time)$('#warpTime').textContent=time
+ if(w.index===i)return
+ const p=w.path[i],change=p-w.p
+ w.p=p;w.index=i
+ warpAvailability(w)
+ if(i===w.n){counter((p*w.target).toFixed(2));sizeMultiplier(p*w.target,(p*w.target).toFixed(2))}
+ else multiplierScore(w,p*w.target,now)
+ if(change<-.065&&now-w.lastJolt>340&&i<w.n&&!reduced.matches){
+  pulse($('#result'),.91);w.lastJolt=now
+ }
+ if(Math.abs(change)>.045&&i<w.n&&!reduced.matches){
+  const halo=$('#warpHead circle')
+  halo.getAnimations().forEach(a=>a.cancel())
+  halo.animate([{transform:'scale(.6)',opacity:1},{transform:'scale(2.4)',opacity:0}],320)
+ }
+ warpDetail(w)
+}
+// A direct fall, followed by a localized impact at the settled quote.
+function warpLanding(w){
+ if(reduced.matches)return
+ const direction=w.p?-1:1,end=60-112*w.p
+ const distance=Math.abs(end-w.y)
+ const fall=Math.sqrt(2*distance/.0045)
+ const strength=Math.min(1,.35+fall*.003)
+ const head=$('#warpHead'),body=head.querySelector('g')
+ const start=performance.now(),origin=w.y
+ function move(now){
+  if(mode!==6||trip!==w)return
+  const ms=Math.max(0,now-start)
+  const u=fall?Math.min(1,ms/fall):1
+  const y=origin+(end-origin)*u*u
+  warpTrace(w,w.n*3,w.n,u===1?end:y)
+  const stretch=1+.42*u*u
+  body.setAttribute('transform',`scale(${1/Math.sqrt(stretch)} ${stretch})`)
+  if(u<1){requestAnimationFrame(move);return}
+  body.removeAttribute('transform')
+  warpImpact(w,body,direction,strength)
+ }
+ move(start)
+}
+function warpImpact(w,body,direction,strength){
+ // Damped ballistic hops, with a shorter flight after each contact.
+ const burst=$('#warpBurst')
+ const box=body.getBoundingClientRect()
+ w.impact={at:performance.now(),x:box.left+box.width/2,y:box.top+box.height/2,power:.85+.5*strength}
+ burst.setAttribute('transform',`translate(224 ${w.y}) scale(1.12)`)
+ const kick=direction*(2+strength*3)
+ $('.warpTrack').animate([0,kick,-.65*kick,.26*kick,0].map(y=>({transform:'translateY('+y+'px)'})),280)
+ $('#warpEven').firstElementChild.animate([{opacity:1},{opacity:.28},{opacity:1}],440)
+
+ cashFlash(burst.querySelector('#cashFlash'))
+ hit(body,34,62+45*strength)
+ const height=1.5+4*strength
+ const frames=[{transform:'scale(.85,1.38)'},{transform:'scale(1.55,.58)'}]
+ for(const bounce of [1,.22,.04]){
+  const steps=Math.ceil(15*Math.sqrt(bounce))
+  for(let i=1;i<=steps;i++){
+   const u=i/steps,dy=-direction*height*bounce*4*u*(1-u)
+   const squash=i===steps ? .2*bounce : 0
+   frames.push({transform:`translateY(${dy}px) scale(${1+squash},${1-squash})`})
+  }
+ }
+ frames.push({transform:'none'})
+ body.animate(frames,{duration:350+strength*130})
+ const halo=body.firstElementChild
+ halo.getAnimations().forEach(a=>a.cancel())
+ halo.animate([{opacity:1,transform:'scale(.6)',fill:'#ffffff99'},{opacity:0,transform:'scale(1.95)',fill:'#ffffff14'}],285)
+ for(const node of $('#warpTicks').children){
+  const label=node.tagName==='text'
+  const x=label?+node.getAttribute('x'):parseFloat(node.getAttribute('d').slice(1))
+  const d=Math.abs(x-w.n*3)/60
+  if(d>4)continue
+  const power=(.6+.4*strength)*Math.exp(-d*.38)
+  const h=power*(label?20:7),tilt=label?(Math.sign(x-w.n*3)||direction)*power*32:0
+  node.style.transformBox='fill-box'
+  node.style.transformOrigin='center'
+  node.animate([
+   {transform:'none'},
+   {offset:.08,transform:`translateY(${2*power}px) scaleY(.88)`,easing:'cubic-bezier(.2,.55,.4,1)'},
+   {offset:.32,transform:`translateY(${-h}px) rotate(${tilt}deg)`},
+   {offset:.49,transform:`translateY(${-h*.91}px) rotate(${tilt*.8}deg)`,easing:'cubic-bezier(.55,0,.85,.5)'},
+   {offset:.71,transform:'none'},
+   {offset:.85,transform:`translateY(${-h*.2}px) rotate(${-tilt*.27}deg)`},
+   {transform:'none'}
+  ],{delay:d*55,duration:385+power*210})
+ }
+ if(w.p)jolt(false,3)
+ else if(w.paid===null)jolt(true)
+}
+function warpTick(w,now){
+ if(mode!==6||trip!==w||!w.running)return
+ const clock=warpClock(w,now)
+ const t=Math.min(1,Math.max(0,(clock-w.start)/(warpSeconds*1000)))
+ warpPaint(w,t,clock)
+ if(w.transfer&&now>=w.start){w.transfer=0;warpUI(false)}
+ if(t<1){requestAnimationFrame(time=>warpTick(w,time));return}
+ w.running=live=false
+ $('.warpCompare').classList.remove('active')
+ warpLanding(w)
+ const value=w.paid??warpQuote(w)
+ if(w.paid===null)bank=Math.round((bank+value)*100)/100
+ historyLog.push({mode:6,x:w.p*w.target,stake,value})
+ refreshWarpTools(w)
+ $('#label').textContent=''
+ update()
+}
+function warpAction(){
+ if(!live){
+  closeChoices()
+  stake=+bet.value;bank=Math.round((bank-stake)*100)/100
+  live=true;warp(true);refreshWarpTools(trip);update();return
+ }
+ const w=trip
+ if(w.paid!==null)return
+ const now=performance.now()
+ if(warpClock(w,now)-w.start>=warpSeconds*1000){warpTick(w,now);return}
+ w.paid=warpQuote(w)
+ bank=Math.round((bank+w.paid)*100)/100
+ $('#warpPin').setAttribute('transform',`translate(${w.x} ${w.y})`)
+ $('#warpPin').setAttribute('visibility','visible')
+ w.cashX=w.x;w.cashY=w.y
+ const badge=$('#warpBadge')
+ badge.querySelector('text').textContent=$('#num').dataset.value+'×'
+ if(w.cashY< -28){
+  badge.querySelector('rect').setAttribute('y',14)
+  badge.querySelector('text').setAttribute('y',29)
+ }
+ placeWarpBadge(w,w.x)
+ badge.setAttribute('visibility','visible')
+ motion(badge,[{opacity:0},{opacity:1}],260,180)
+ $('.warpTrack').classList.add('watch')
+ refreshWarpTools(w)
+ gravityFlash(224,200)
+ pulse($('#result'),1.1)
+ update()
+}
+function warpUI(invalid){
+ const w=trip
+ if(!live){act.disabled=invalid;act.textContent=invalid?'Проверь ставку':'Запустить';warpDetail(w);return}
+ warpAvailability(w)
+ act.disabled=w.paid!==null||!!w.transfer
+ if(w.paid!==null)act.textContent='Просмотр'
+ else if(!$('#amount'))act.innerHTML='<span class="take">Забрать</span><span id="amount"></span>'
+ warpDetail(w)
+}
+
 act.onclick=()=>{
  menu()
+ if(mode===6)return warpAction()
  if(mode===5){
   if(live){if(gravityState.phase==='ready')gravityLaunch(gravityState);return}
   stake=+bet.value;bank=Math.round((bank-stake)*100)/100
