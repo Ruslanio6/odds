@@ -76,10 +76,9 @@
 #gravity{width:100%;height:100%;position:absolute;object-fit:contain;pointer-events:none}
 #impulse{display:inline-flex;align-items:center;gap:3px}
 #impulse span{margin-right:4px}
-#splitGravity:enabled:hover,.orbTake:hover{background:#333}
+.orbTake:hover{background:#333}
 .orbTake{position:absolute;z-index:3;translate:-50% -50%;height:29px;white-space:nowrap;background:#242424;border-radius:10px;padding:0 9px;font-size:12px;font-variant-numeric:tabular-nums}
 #gravity+.spectator{width:100%}
-#impulse:enabled:hover{background:#ffffff1c}
 .charge{width:4px;height:10px;transform:skew(-15deg);border-radius:2px;background:#eee;transition:background .25s}
 .charge.spent{background:#343434}
 </style>
@@ -768,7 +767,7 @@ function tick(take=false){
  if(lost||take){
  live=false;cancelAnimationFrame(frame);$('#status').dataset.settled='1';$('#status').textContent=lost?'Крушение · 0,00':(triggered?'Автозабор · ':'Забрано ')+money(credit(ratio))
  motion($('#status'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}])
- pulse($('#result'),lost?.86:1.13)
+ pulse($('.score'),lost?.86:1.13)
  if(!lost)hit($('#paper'),6,42)
  if(lost)credit(0)
  else {

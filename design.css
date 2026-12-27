@@ -57,20 +57,23 @@ nav button.on svg { transform:scale(1.1) }
 .readout,.score,.orbitScore { position:absolute;pointer-events:none;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums }
 .readout,.score { top:0 }
 .orbitScore { display:grid;justify-items:center;--score-size:clamp(28px,8vw,38px) }
-.orbitScore #result { width:8ch }
-.score { --score-size:clamp(40px,11vw,52px);--score-height:clamp(60px,16vw,74px) }
+.orbitScore #result { width:7ch }
+.score { top:1%;--score-size:clamp(43px,11vw,52px) }
 .readout:has(+ #grid) { --score-height:min(13vw,58px);--score-size:min(8.4vw,39px) }
 #result { display:flex;align-items:center;justify-content:center;height:var(--score-height);
   font-size:var(--score-size);line-height:1.12;font-weight:600;letter-spacing:0;overflow:visible }
 #num { display:inline-flex;align-items:center;flex:none;vertical-align:middle;letter-spacing:0;
   height:1.12em;line-height:1.12;transform-origin:center;transition:font-size var(--digits);
-  color:var(--text);padding-inline:.08em }
-#num .digit { position:relative;display:block;flex:none;height:1.12em;width:calc(1ch + .16em);
-  margin-inline:-.07em;overflow:hidden;text-align:center;
+  color:var(--text);padding:0 }
+#num .digit { position:relative;display:block;flex:none;height:1.12em;width:.745em;line-height:1.12;transform-origin:50% 80%;
+  margin-inline:-.08em;overflow:hidden;text-align:center;
   mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent) }
-#num .dot { width:.46em }
+#num .dot { width:.40em }
 .digit b { font-weight:inherit;position:absolute;inset:0;display:block }
-#result small { font-size:.65em;color:#aaa;margin-left:4px;flex:none }
+#result small { font-size:.65em;color:#aaa;margin-left:5px;flex:none }
+.score #result { display:block;height:auto;line-height:1 }
+.score #result small { display:inline-block;vertical-align:middle;letter-spacing:-.04em;color:#898989;margin-left:6px }
+.score #status { line-height:2.6;letter-spacing:0;font-size:14px }
 #status,#detail,.orbitScore>span { color:var(--secondary);font-size:var(--detail-font);line-height:1.4;
   letter-spacing:-.015em;display:block;font-weight:500 }
 .miss { color:var(--muted);font-size:inherit;font-weight:450 }
