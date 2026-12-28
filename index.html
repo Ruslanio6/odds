@@ -99,6 +99,15 @@
 #warpLine{transition:stroke-width .25s,filter .25s}
 #warpEven,#warpHead{transition:opacity .35s}
 .watch :is(#warpLine,#warpHead){opacity:.48}
+#stage>.rngScore{top:24%;transform:translateY(-50%);transition:top .46s var(--ease)}
+#stage>.rngScore.settled{top:50%}
+.rngScore #status{margin-top:8px}
+#stage>#rngTape{overflow:visible;pointer-events:none}
+#rngTape text{font:500 20px var(--font);font-variant-numeric:tabular-nums;fill:#fafafa;text-anchor:middle;dominant-baseline:central;letter-spacing:0}
+#rngEcho{position:absolute;inset:0;pointer-events:none}
+#rngEcho text{font:500 15px var(--font);font-variant-numeric:tabular-nums;text-anchor:middle;dominant-baseline:central;fill:#eee}
+#rngEcho .answer{fill:white;font-weight:600}
+#rngTape .lit{filter:drop-shadow(0 0 4px #ffffff55)}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav aria-label="Игры"></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip" class="history" aria-label="История Crash"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="mode===5?gravityTake():towerTake()"></button><button id="action"></button></div></footer></main>
 <script>
@@ -111,8 +120,9 @@ icons.push('M21 12a9 9 0 1 1-9-9M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M15 12a
 icons.push('M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z')
 icons.push('M19 6C14 0 2 6 3 14c1 8 14 10 18 1 3-8-10-12-13-5-2 6 7 8 8 3 1-3-3-4-4-2')
 icons.push('M2 6l7 4M2 18l7-4M22 6l-7 4M22 18l-7-4M12 2v5M12 17v5M12 12h.01')
+icons.push('M8 4H6Q4 4 4 7V9Q4 12 2 12Q4 12 4 15V17Q4 20 7 20H8M16 4H18Q20 4 20 7V9Q20 12 22 12Q20 12 20 15V17Q20 20 17 20H16M12 12h.1')
 let firstTab=0
-const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity],['Warp',warp]]
+const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity],['Warp',warp],['RNG',rngGame]]
 $('nav').innerHTML=games.map(([name],i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function motion(el,frames,duration=400,delay=0){
@@ -138,7 +148,7 @@ tools.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
  menu()
 })
 // All games share the same precision and rendering policy.
-const multiplierPrecision=[2,1,2,1,2,2,2]
+const multiplierPrecision=[2,1,2,1,2,2,2,2]
 function renderHistory(selector,game){
  const strip=$(selector)
  if(!strip)return
@@ -192,7 +202,7 @@ function counter(value,discrete=false,node=$('#num')){
  fresh.animate([{transform:'translateY(9%)',opacity:.82},{transform:'none',opacity:1}],30)
  return
  }
- const duration=stakeDigits?210:mode===6?95:discrete?Math.max(110,210-i*22):i===value.length-2?115:210
+ const duration=stakeDigits?210:mode===7&&live?Math.min(170,rngScene.rollMs||170):mode===6?95:discrete?Math.max(110,210-i*22):i===value.length-2?115:210
  rollDigit(old,fresh,duration,stakeDigits?(value.length-1-i)*28:0)
  })
 }
@@ -406,7 +416,7 @@ function warpVelocity(ship,now,base){
 }
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
- if(mode===1||mode===2||mode===4){
+ if(mode===1||mode===2||mode===4||mode===7){
   waves=waves.filter(w=>now-w.start<850)
   kickLight*=Math.exp(-dt*6)
  }
@@ -418,6 +428,11 @@ function skyLoop(now){
   speed=10+Math.exp(-7.6*age)/1.5*((impactSpeed-10)*Math.cos(20*age)-(225+impactSpeed*.38)*Math.sin(20*age))
  }else speed+=(goal-speed)*(1-Math.exp(-dt*6))
  ctx.clearRect(0,0,innerWidth,innerHeight)
+ const skyMath=mode===7&&!reduced.matches&&rngScene?.field
+ if(skyMath){
+  rngLensFrame(rngScene,now-rngScene.begin)
+  if(now-rngScene.begin>rngScene.lens.release+1550)rngScene.field=null
+ }
  ctx.lineCap='round';ctx.strokeStyle='#fff'
  const targetLens=mode===5?1:0
  const skyRateFactor=mode===5?gravityRate(gravityState):1
@@ -454,6 +469,7 @@ function skyLoop(now){
  if(rect){ctx.save();ctx.beginPath();ctx.rect(0,0,innerWidth,innerHeight);ctx.clip()}
  for(let star of stars){
  let {z,phase}=star
+
  let delta=speed*z*dt*(1-lensMix)*skyRateFactor
  if(cruise){
   const advance=dt*thrust*(.55+z*.86)*(1-lensMix)
@@ -578,6 +594,16 @@ function skyLoop(now){
   }
   continue
  }
+ if(skyMath){
+  if(star.rngUntil>now)continue
+  const state=skyMath.get(star)
+  if(state){
+   rngStar(state,star,x,y,(now-rngScene.begin)/1000,now)
+   x=state.x;y=state.y
+   if(rngScene.lens.finish>=-1280)rngStreak(state,z,now)
+  }
+  if(star.rngUntil)ctx.globalAlpha*=Math.min(1,(now-star.rngUntil)/450)
+ }
  let streakX=0,streakY=0
  if(rush){
   const dx=x-rush.x,dy=y-rush.y,d=Math.max(1,Math.hypot(dx,dy))
@@ -590,7 +616,7 @@ function skyLoop(now){
   streakX=dx*trail;streakY=dy*trail
   ctx.globalAlpha=Math.min(1,ctx.globalAlpha*(1-rush.pull*.48)+lift*(.38+.43*z))
  }
- if(mode===1||mode===2||mode===4){
+ if(mode===1||mode===2||mode===4||mode===7){
   let glow=0
   for(const wave of waves){
    const elapsed=(now-wave.start)/850
@@ -599,6 +625,12 @@ function skyLoop(now){
    const pulse=Math.exp(-envelope*envelope)*wave.power*(1-elapsed)
    glow+=pulse
    x+=(x-wave.x)*pulse*.044*z;y+=(y-wave.y)*pulse*.044*z
+  }
+  if(skyMath){
+   const peak=(rngScene.lens.finish-Math.min(550,Math.max(410,rngScene.lens.finish)))/130
+   const dim=Math.exp(-peak*peak)
+   glow*=1-dim
+   ctx.globalAlpha*=1-.76*dim
   }
   ctx.globalAlpha=Math.min(1,ctx.globalAlpha+glow*.85)
   if(glow>.18&&z>.62){
@@ -609,6 +641,7 @@ function skyLoop(now){
  ctx.lineWidth=.5+z*1.05;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(mode===4?x-streakX:x+len*.85,mode===4?y-len-streakY:y-len*.53);ctx.stroke()
  if(z>1.07&&len<2){ctx.globalAlpha*=.45;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke()}
  }
+ if(skyMath&&rngScene.lens.finish>=-345)rngOuterSky(rngScene,now)
  if(rect)ctx.restore()
  if(mode===2&&starBursts.length)drawBursts(now)
  skyFrame=reduced.matches?0:requestAnimationFrame(skyLoop)
@@ -671,6 +704,13 @@ function update(){
  for(let e of [bet,$('#half'),$('#twice')])e.disabled=live
  $('#reset').disabled=live||balls>0
  extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
+ if(mode===7){
+  act.parentElement.classList.remove('deciding')
+  act.disabled=invalid||live
+  act.textContent=live?'Вычисляем…':invalid?'Проверь ставку':'Запустить'
+  if(!live&&(rngScene.phase===0||+bet.value!==stake))rngLayout(0)
+  return
+ }
  if(mode===6){act.parentElement.classList.remove('deciding');warpUI(invalid);return}
  if(mode===3&&live){act.disabled=true;act.textContent='Вращение…';return}
  if(mode===1){
@@ -953,7 +993,7 @@ function controls(){
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
- extra.innerHTML=mode===6?warpTools(options):mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ extra.innerHTML=mode===7?options('Шанс','rngChance',[5,10,20,25,50].map(n=>[n,n+'%']),rngChance)+'<div class="history" id="orbitPast" aria-label="История RNG"></div>':mode===6?warpTools(options):mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span class="history" id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div class="history" id="plHistory" aria-label="Последние результаты"></div>')
@@ -998,6 +1038,7 @@ function controls(){
    return
   }
   switch(btn.dataset.key){
+   case 'rngChance':rngChance=v;rngLayout(0);break
    case 'warpGoal':setWarpGoal(v);break
    case 'risk':risk=v;board();break
    case 'rows':rows=v;board();break
@@ -3094,8 +3135,595 @@ function warpUI(invalid){
  warpDetail(w)
 }
 
+// Independent uniform samples for the chance gate and the winning cent offset.
+let rngChance=50,rngScene
+function rngRange(chance){
+ const mean=9700/chance
+ return {count:2*(mean-101)+1,max:(2*mean-101)/100}
+}
+function rngSample(range=1000000){
+ const limit=Math.floor(4294967296/range)*range
+ let n
+ do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=limit)
+ return n%range
+}
+function rngGlyphs(layout){
+ const tape=$('#rngTape'),nodes=rngScene.nodes,seen=new Set()
+ const matrix=tape.getScreenCTM()
+ for(const [id,str,cx,y,size,opacity=1,delay=0] of layout){
+  const bar=id==='bar',pitch=size*.61
+  Array.from(bar?' ':str).forEach((char,i)=>{
+   const key=id+':'+i
+   seen.add(key)
+   const x=bar?cx:cx+(i-(str.length-1)/2)*pitch
+   const transform='translate('+x+'px,'+y+'px) scale('+(bar?size+',1':size/20)+')'
+   let el=nodes.get(key)
+   if(el&&!bar&&el.lastChild.textContent!==char){
+    if(!reduced.matches&&/^\d$/.test(char)&&/^\d$/.test(el.lastChild.textContent)){
+     const old=el.lastChild,next=old.cloneNode(false)
+     while(el.firstChild!==old)el.firstChild.remove()
+     next.textContent=char;el.append(next)
+     rollDigit(old,next,Math.min(105,420*rngScene.tempo))
+    }else{nodes.delete(key);retire(el,i);el=null}
+   }
+   const fresh=!el
+   if(fresh){
+    el=document.createElementNS(tape.namespaceURI,bar?'rect':'g')
+    if(bar){
+     for(const [k,v] of Object.entries({x:-.5,y:-.75,width:1,height:1.5}))el.setAttribute(k,v)
+    }else{
+     const glyph=document.createElementNS(tape.namespaceURI,'text')
+     glyph.style.transformBox='fill-box'
+     glyph.textContent=char;el.append(glyph)
+    }
+    el.dataset.part=id
+    nodes.set(key,el);tape.append(el)
+   }
+   el.classList.toggle("lit",opacity===1&&!!rngScene.phase)
+   if(el.dataset.pose===transform&&+el.style.opacity===opacity)return
+   el.dataset.pose=transform
+   const prev=el.dataset
+   const dx=x-Number(prev.x),dy=y-Number(prev.y)
+   const from=fresh?'translate('+x+'px,'+(y+14)+'px) scale('+(bar?'0,1':size/26)+')':getComputedStyle(el).transform
+   const alpha=fresh?0:+getComputedStyle(el).opacity
+   el.getAnimations().forEach(a=>a.cancel())
+   const oldSize=Number(prev.size)
+   Object.assign(prev,{x,y,size})
+   Object.assign(el.style,{transform,opacity})
+   if(reduced.matches)return
+   if(fresh&&opacity===1&&rngScene.flies>0&&/[0-9]/.test(char)&&rngOrbit(el,char,x,y,size,matrix,rngScene)){
+    rngScene.flies--
+    return
+   }
+   const keys=[{transform:from,opacity:alpha,filter:fresh?'blur(4px)':'blur(0px)'}]
+   if(!fresh&&!bar&&Math.hypot(dx,dy)>40){
+    const arc=Math.min(30,Math.abs(dx)*.22+Math.abs(dy)*.08)
+    keys.push({offset:.58,transform:'translate('+(x-dx*.42)+'px,'+(y-dy*.42-arc)+'px) rotate('+(dx*.04)+'deg) scale('+((size+oldSize)/40)+')',opacity:Math.max(alpha,opacity),filter:'blur(0px)'})
+   }
+   keys.push({transform,opacity,filter:'blur(0px)'})
+   el.animate(keys,{duration:(fresh?365:505)*(rngScene.tempo||1),delay:(delay+i*8)*(rngScene.tempo||1),easing:'cubic-bezier(.25,.02,.16,1)',fill:'backwards'})
+  })
+ }
+ for(const [key,el] of nodes)if(!seen.has(key)){nodes.delete(key);retire(el,+key.split(':')[1])}
+ function retire(el,i){
+  if(reduced.matches){el.remove();return}
+  el.animate([{opacity:+getComputedStyle(el).opacity,translate:'0 0'},{opacity:0,translate:'0 -24px',filter:'blur(3px)'}],{duration:Math.min(185,440*rngScene.tempo),delay:i*6*rngScene.tempo,fill:'forwards'}).onfinish=()=>el.remove()
+ }
+}
+function rngBox(node){
+ const b=node.getBoundingClientRect()
+ return {x:b.x+b.width/2,y:b.y+b.height/2,h:b.height}
+}
+function rngConverge(targets,duration){
+ const box=stage.getBoundingClientRect(),dest=targets.map(rngBox),parts=[],family=getComputedStyle(stage).fontFamily
+ const push=(ch,b,alpha)=>{
+  if(!ch.trim()||b.y<box.top||b.y>box.bottom)return
+  parts.push({ch,x:b.x-box.x,y:b.y-box.y,size:b.h*.88,alpha})
+ }
+ for(const el of rngScene.nodes.values()){
+  if(el.dataset.part==='base')continue
+  push(el.lastChild.textContent,rngBox(el.lastChild),1)
+  el.style.visibility='hidden'
+ }
+ const surface=document.createElement('canvas'),scale=Math.min(2,devicePixelRatio)
+ surface.width=box.width*scale;surface.height=box.height*scale
+ surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+ stage.append(surface)
+ const c=surface.getContext('2d'),start=performance.now()
+ const drift=(Math.random()-.5)*58,fan=74+Math.random()*62
+ c.scale(scale,scale)
+ for(const [j,o] of parts.entries()){
+  const d=dest[Math.max(0,dest.length-parts.length+j)]
+  o.dx=d.x-box.x-o.x;o.dy=d.y-box.y-o.y
+  const lane=j/(parts.length-1)-.5
+  o.delay=duration*(Math.random()*.09+.085*Math.abs(lane))
+  o.bend=drift+lane*fan+(Math.random()-.5)*19
+  o.bias=Math.random()*1.4-.7
+  o.lift=(Math.random()-.5)*44
+  o.spin=o.bend*.003+(Math.random()-.5)*.22
+ }
+ function paint(now){
+  if(!surface.isConnected)return
+  c.clearRect(0,0,box.width,box.height)
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
+  for(const o of parts){
+   const t=Math.max(0,Math.min(1,(now-start-o.delay)/(duration*.91)))
+   if(t>=1)continue
+   const u=t*t*(2-t),arc=4*u*(1-u)
+   c.save()
+   c.translate(o.x+u*o.dx+arc*o.bend*(1+o.bias*(1-2*u)),o.y+u*o.dy+arc*o.lift)
+   c.rotate(arc*o.spin)
+   c.globalAlpha=o.alpha*(1-t**3)
+   c.font='500 '+(o.size*(1+.16*Math.sin(t*Math.PI)-.8*u))+'px '+family
+   c.fillText(o.ch,0,0);c.restore()
+  }
+  if(now-start<duration*1.12)requestAnimationFrame(paint)
+  else surface.remove()
+ }
+ paint(start)
+}
+
+function rngArchive(step){
+ const rows=$('#rngRows')
+ const line=document.createElementNS(rows.namespaceURI,'text')
+ const {before,sign,expr,op,rest,after}=step
+ line.textContent=(before/100).toFixed(2)+' '+sign+' ('+expr+(rest?op+rest:'')+') ÷ 100'
+ const answer=document.createElementNS(rows.namespaceURI,'tspan')
+ answer.setAttribute('class','answer')
+ answer.textContent=' = '+(after/100).toFixed(2)
+ line.append(answer)
+ line.style.transform='translate(224px,245px) scale(1.035)'
+ line.style.opacity='0'
+ rows.prepend(line)
+ for(const [i,node] of Array.from(rows.children).entries()){
+  if(i>2){node.remove();continue}
+  const current=getComputedStyle(node)
+  const from={transform:current.transform,opacity:current.opacity}
+  node.getAnimations().forEach(a=>a.cancel())
+  const to={transform:'translate(224px,'+[264,292,314][i]+'px) scale('+[1,.93,.88][i]+')',opacity:[.56,.25,0][i]}
+  Object.assign(node.style,to)
+  const duration=Math.min(380,step.span*.95)
+  const anim=node.animate([from,to],{duration,easing:'cubic-bezier(.2,.74,.24,1)'})
+  if(i===2)anim.onfinish=()=>node.remove()
+ }
+}
+function rngImpact(step){
+ const {x,y}=rngBox($('#num'))
+ const now=performance.now()
+ const kicks=rngScene.kicks
+ kicks.push({x,y,at:now,spin:step.sign==='+'?1:-1,power:.7+Math.random()*.5})
+ if(kicks.length>6)kicks.shift()
+}
+function rngShockwave(cx,cy){
+ const rows=$('#rngRows')
+ for(const line of Array.from(rows.children)){
+  // Preserve the shaped row's spacing, including the heavier result digits.
+  const chars=line.textContent,answer=chars.length-line.lastChild.textContent.length
+  const layer=document.createElementNS(rows.namespaceURI,'g')
+  layer.style.transform=line.style.transform
+  layer.style.opacity=line.style.opacity
+  const matrix=line.getScreenCTM()
+  const glyphs=[]
+  for(let i=0;i<line.getNumberOfChars();i++){
+   if(!chars[i]?.trim())continue
+   const pt=line.getStartPositionOfChar(i)
+   const x=pt.x+line.getSubStringLength(i,1)/2
+   const dx=matrix.a*x+matrix.e-cx,dy=matrix.f-cy
+   const distance=Math.hypot(dx,dy)
+   const glyph=document.createElementNS(rows.namespaceURI,'text')
+   glyph.textContent=chars[i]
+   glyph.setAttribute('x',x)
+   if(i>=answer)glyph.setAttribute('class','answer')
+   glyph.style.transformBox='fill-box'
+   glyph.style.transformOrigin='center'
+   layer.append(glyph)
+   const strength=Math.min(1,125/distance)*(.78+.34*Math.random())
+   const turn=(dx<0?-1:1)*(10+Math.random()*17)*strength
+   const kick=dx/distance*13*strength
+   const height=18*strength
+   const pose=(side,up,rotation)=>'translate('+kick*side+'px,'+(-height*up)+'px) rotate('+turn*rotation+'deg)'
+   glyphs.push([glyph,[
+    {transform:'none',easing:'ease-out'},
+    {offset:.10,transform:pose(.34,-.21,.27),easing:'cubic-bezier(.1,.6,.35,1)'},
+    {offset:.39,transform:pose(1,1,1),easing:'ease-in'},
+    {offset:.69,transform:pose(.23,-.12,-.24),easing:'ease-out'},
+    {offset:.82,transform:pose(.08,.15,.09),easing:'ease-in-out'},
+    {transform:'none'}
+   ],{delay:distance*.73,duration:475+Math.random()*85}])
+  }
+  line.style.visibility='hidden'
+  line.after(layer)
+  const motions=glyphs.map(([glyph,keys,timing])=>glyph.animate(keys,timing).finished)
+  Promise.allSettled(motions).then(()=>{layer.remove();line.style.visibility=''})
+ }
+}
+function rngRelease(r){
+ const m=$('#rngEcho').getScreenCTM(),hit=$('#rngHit')
+ const {x,y}=rngBox($('#num'))
+ hit.setAttribute('transform','translate('+((x-m.e)/m.a)+' '+((y-m.f)/m.d)+') scale(1.65)')
+ r.lens.release=performance.now()-r.begin
+ $('#result').animate([
+  {transform:'scale(.76,.81)',easing:'cubic-bezier(.15,.76,.26,1)'},
+  {offset:.19,transform:'scale(1.28,1.19)',easing:'ease-in-out'},
+  {offset:.49,transform:'scale(.95,.98)',easing:'ease-in-out'},
+  {offset:.73,transform:'scale(1.035,1.025)',easing:'ease-in-out'},
+  {transform:'none'}
+ ],510)
+ rngShockwave(x,y)
+ cashFlash(hit.querySelector('#cashFlash'))
+ ripple($('#num'),r.win?.95:.65)
+}
+function rngGame(){
+ stage.innerHTML='<svg id="rngEcho" viewBox="0 0 448 350" aria-hidden="true"><g id="rngRows"></g><g id="rngHit">'+flashShape()+'</g></svg><svg id="rngTape" viewBox="0 0 448 350" role="img"></svg><div class="score rngScore"><strong id="result"></strong><div id="status" aria-live="polite"></div></div>'
+ rngScene={nodes:new Map(),phase:0}
+ initMultiplier()
+ renderHistory('#orbitPast',7)
+ rngLayout(0)
+}
+// Pick a visible star near the active operand and carry that exact digit into place.
+function rngOrbit(el,ch,x,y,size,matrix,r){
+ const tx=matrix.a*x+matrix.e,ty=matrix.d*y+matrix.f
+ let best,rank=Infinity
+ for(const s of stars){
+  if(s.rngUntil>performance.now()||s.y<0||s.y>innerHeight||s.x<0||s.x>innerWidth)continue
+  const pos=r.field?.get(s)
+  if(!pos||pos.busy)continue
+  const d=Math.hypot(pos.x-tx,pos.y-ty)
+  if(d<145||d>360||pos.y<ty-105)continue
+  const score=Math.abs(d-240)+50*(1-s.z)+Math.random()*65
+  if(score<rank){rank=score;best=s}
+ }
+ if(!best)return false
+ const duration=Math.min(325,720*r.tempo)
+ best.rngUntil=performance.now()+duration
+ const pos=r.field.get(best)
+ const a=(pos.x-matrix.e)/matrix.a,b=(pos.y-matrix.f)/matrix.d
+ const tf=(cx,cy,k,angle=0)=>`translate(${cx}px,${cy}px) rotate(${angle}deg) scale(${k})`
+ el.animate([
+  {transform:tf(a,b,.09),opacity:.4},
+  {offset:.24,transform:tf(a,b,.87),opacity:.95},
+  {offset:.61,transform:tf((x+a)/2,(y+b)/2-28,size/19,(a-x)*.06),opacity:1},
+  {transform:tf(x,y,size/20),opacity:1}
+ ],{duration,easing:'cubic-bezier(.3,.02,.2,1)'})
+ return true
+}
+// Three cumulative lens pushes, then three pulls toward the moving score.
+function rngRamp(ms,duration){
+ const t=Math.max(0,Math.min(1,ms/duration))
+ return t*t*(3-2*t)
+}
+function rngLensFrame(r,time){
+ const lens=r.lens
+ const t=lens.finish=time-lens.impact
+ lens.activity=1-rngRamp(t+1610,310)
+ lens.power=0
+ if(t>=-1280){
+  const inflate=.58*rngRamp(t+1280,270)+.93*rngRamp(t+960,228)+1.38*rngRamp(t+665,194)
+  lens.power=inflate*(1-rngRamp(t-208,185))
+  if(t>=-345){
+   const target=rngBox($('#num'))
+   lens.tx=target.x;lens.ty=target.y
+  }
+ }
+ for(const beat of lens.beats){
+  const t=(time-beat.peak)/beat.width
+  if(t<-.32||t>1)continue
+  const swell=t<0?Math.cos(t*Math.PI/.64)**2:Math.exp(-6*t*t)*Math.cos(t*5.2)
+  lens.power+=beat.strength*swell*(1-t**8)*lens.activity
+ }
+}
+// Each symbol borrows one point from the persistent sky, then releases it.
+function rngUniverse(r){
+ const b=stage.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height*.62
+ const dx=Math.min(innerWidth*.355,395),dy=Math.min(innerHeight*.19,155)
+ const family=getComputedStyle(stage).fontFamily
+ r.kicks=[]
+ // Extend the shared sky with offset tiles. Coordinates stay outside at rest.
+ r.outer=[]
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  const ring=Math.max(Math.abs(i),Math.abs(j))
+  if(!ring)continue
+  const ox=Math.random(),oy=Math.random()
+  const stride=ring===1?2:9
+  for(let k=0;k<stars.length;k+=stride){
+   const s=stars[k]
+   r.outer.push({s,px:i+(s.x/innerWidth+ox+2)%1,py:j+(s.y/innerHeight+oy+2)%1,ring,phase:s.phase+i*2.1+j*1.3})
+  }
+ }
+ const last=r.steps.at(-1)
+ const impact=last.start+last.span*1.115+165
+ r.lens={x:cx,y:b.top+b.height*.45,impact,release:Infinity,power:0,beats:[3,5].map((index,i)=>{
+  const step=r.steps[index]
+  return {peak:step.start+step.span*1.115+165,width:[840,630][i],
+   strength:[1.08,1.54][i]*(.92+Math.random()*.16)}
+ })}
+ const rows=r.steps.flatMap(step=>[step.expr+'='+step.term,step.term+step.op+step.rest+'='+step.amount])
+ r.field=new Map(stars.map(s=>[s,{x:s.x,y:s.y,slots:[]}]))
+ rows.forEach((text,i)=>{
+  const step=r.steps[Math.floor(i/2)]
+  const side=Math.random()<.5?-1:1
+  const x=cx+side*(dx+(.5-Math.random())*Math.min(225,innerWidth*.13))
+  const y=cy+dy*(Math.random()*2.86-1.58)
+  const spin=(Math.random()<.5?-1:1)*(.45+Math.random()*.98)
+  const pace=Math.max(.29,step.span/1550)*(.86+Math.random()*.34)
+  const at=(step.start+(i%2)*step.span*(.23+Math.random()*.3))/1000
+  const driftX=-side*(24+Math.random()*62),driftY=(Math.random()-.5)*96
+  if(at*1000>=impact-1500)return
+  const nearby=[...r.field.values()].filter(a=>Math.hypot(a.x-x,a.y-y)<255&&!a.slots.some(slot=>slot.at+1.56*slot.pace>at))
+  nearby.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))
+  if(nearby.length<text.length)return
+  const group=nearby.slice(0,Math.max(17,Math.ceil(42*pace))).sort((a,b)=>a.x-b.x)
+  group.forEach((a,k)=>{
+   const n=Math.round(k*text.length/group.length),letter=Math.round(n*group.length/text.length)===k&&n<text.length
+   a.slots.push({x,y,spin,driftX,driftY,family,pace,at:at+pace*(letter?n*.024:k*.005),char:letter?text[n]:'',offset:(n-(text.length-1)/2)*7.6})
+  })
+ })
+}
+function rngStar(a,s,x,y,t,now){
+ // An inward curl for additions, an outward curl for deductions.
+ for(const kick of rngScene.kicks){
+  const age=(now-kick.at)/1000
+  if(age<0||age>1.1)continue
+  const dx=x-kick.x,dy=y-kick.y,d=Math.hypot(dx,dy)||1
+  const local=age-d/880
+  if(local<=0||local>.54)continue
+  const wave=Math.sin(local*Math.PI/.54)**2
+  const force=wave*kick.power*(.2+s.z)*Math.exp(-d/370)*rngScene.lens.activity
+  const radial=-kick.spin*force*39*Math.cos(local*6)
+  const tangent=kick.spin*force*34
+  x+=(dx*radial-dy*tangent)/d
+  y+=(dy*radial+dx*tangent)/d
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha+force*.55)
+ }
+ const lens=rngScene.lens
+ if(lens.power){
+  const dx=x-lens.x,dy=y-lens.y
+  const edge=Math.max(0,1-Math.hypot(dx/(innerWidth*.61),dy/(innerHeight*.69)))
+  const warp=Math.max(-.59,lens.power)*edge*edge
+  x+=dx*warp;y+=dy*warp
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha*(1+.8*Math.abs(warp)))
+ }
+ a.x=x;a.y=y;a.busy=false
+ const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v)
+ if(lens.activity>0)for(const slot of a.slots){
+  const u=(t-slot.at)/slot.pace
+  if(u<0||u>=1.56)continue
+  const dx=x-slot.x,dy=y-slot.y
+  const pull=ease(u/.52)*(1-ease((u-.91)/.65))*lens.activity
+  const angle=slot.spin*(1.15+.32*s.z)*pull*(.4+u)
+  const scale=1-pull*(slot.char?1:.58+.25*Math.sin(s.phase)**2)
+  const burst=Math.exp(-((u-.99)**2)/.014)*lens.activity
+  const spread=scale*(1+.36*burst)
+  a.x=slot.x+(dx*Math.cos(angle)-dy*Math.sin(angle))*spread+(slot.offset+slot.driftX*(u-.35))*pull
+  a.y=slot.y+(dy*Math.cos(angle)+dx*Math.sin(angle))*spread*(1-.35*pull)+slot.driftY*(u-.35)*pull
+  a.busy=!!slot.char
+  ctx.globalAlpha=Math.min(1,ctx.globalAlpha+pull*.15+burst*.44)
+  if(slot.char){
+   const alpha=ease((u-.25)/.29)*(1-ease((u-.84)/.35))*lens.activity
+   ctx.save()
+   ctx.globalAlpha=alpha*(.56+.23*burst)
+   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.font='500 13px '+slot.family
+   ctx.translate(a.x,a.y)
+   ctx.scale(.35+.65*alpha,.35+.65*alpha)
+   ctx.fillText(slot.char,0,0)
+   ctx.restore()
+   ctx.globalAlpha*=1-alpha
+  }
+  break
+ }
+ // Follow the moving score, then let each star overshoot its own orbit.
+ if(lens.finish<=-345)return
+ rngPull(a,lens,s.z,s.phase,now)
+}
+function rngPull(a,lens,z,phase,now){
+ const dx=a.x-lens.tx,dy=a.y-lens.ty
+ const depth=z-.18,delay=(1+Math.sin(phase))*38
+ const age=now-rngScene.begin-lens.release-delay*.55
+ const beat=lens.finish-delay*.58
+ const inward=.19*rngRamp(beat+345,232)+.32*rngRamp(beat+65,204)+.49*rngRamp(beat-208,158)
+ const u=Math.max(0,age)/(340+delay+80*(1-depth))
+ const spring=Math.exp(-2.8*u)*(Math.cos(5.5*u)+.51*Math.sin(5.5*u))
+ const pull=inward*spring*(1-rngRamp(u-2,.8))
+ const angle=pull*(.38+.31*depth+.12*Math.sin(phase))*(1-rngRamp(u,.48))
+ const scale=1-pull*(.982+.016*depth)
+ a.x=lens.tx+(dx*Math.cos(angle)-dy*Math.sin(angle))*scale
+ a.y=lens.ty+(dy*Math.cos(angle)+dx*Math.sin(angle))*scale
+ ctx.globalAlpha=Math.min(1,ctx.globalAlpha*(1-.8*inward*inward*(1-rngRamp(u,.23)))+
+   (.35+.42*depth)*Math.exp(-((u-.34)**2)/.045)*inward)
+}
+function rngStreak(a,z,now){
+ const dx=a.prevX-a.x,dy=a.prevY-a.y,dt=now-a.prevTime
+ a.prevX=a.x;a.prevY=a.y;a.prevTime=now
+ if(!(dt>0&&dt<64))return
+ const dist=Math.hypot(dx,dy),speed=dist/dt
+ if(speed<.11)return
+ const exposure=Math.min(55,speed*(8+6*z)),k=exposure/dist
+ const x=a.x+dx*k,y=a.y+dy*k
+ const fade=ctx.createLinearGradient(a.x,a.y,x,y)
+ fade.addColorStop(0,'#ffffffda');fade.addColorStop(.44,'#ffffff56');fade.addColorStop(1,'#fff0')
+ ctx.save()
+ ctx.strokeStyle=fade
+ ctx.lineWidth=.62+z
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(x,y);ctx.stroke()
+ if(exposure>7){
+  ctx.globalAlpha*=.16;ctx.lineWidth*=2.8;ctx.stroke()
+ }
+ ctx.restore()
+}
+function rngOuterSky(r,now){
+ const lens=r.lens
+ ctx.save()
+ ctx.fillStyle='#fff'
+ for(const a of r.outer){
+  const {s,px,py,ring}=a
+  if(ring===2&&lens.finish< -65)continue
+  a.x=px*innerWidth
+  a.y=py*innerHeight
+  ctx.globalAlpha=.23+.34*s.z
+  rngPull(a,lens,s.z,a.phase,now)
+  if(a.x<0||a.x>innerWidth||a.y<0||a.y>innerHeight){a.prevTime=0;continue}
+  const d=Math.hypot(a.x-lens.tx,a.y-lens.ty)
+  ctx.globalAlpha*=(ring===2?.4:.74)*rngRamp(d-24,Math.min(innerWidth,innerHeight)*.39)*rngRamp(Math.min(a.x,a.y,innerWidth-a.x,innerHeight-a.y),35)
+  if(ctx.globalAlpha<.012){a.prevTime=0;continue}
+  rngStreak(a,s.z,now)
+  ctx.beginPath();ctx.arc(a.x,a.y,.36+.57*s.z,0,Math.PI*2);ctx.fill()
+ }
+ ctx.restore()
+}
+// The sample fixes the payout. Split its difference from 1× into successive
+// signed cent amounts so each displayed operation is exact, including losses.
+function rngSteps(end){
+ const count=18,path=[100]
+ // Integrate an accelerating clock, reserving the final beat for the last impact.
+ const weights=Array.from({length:count},(_,i)=>.125+(1-i/(count-1))**4)
+ const unit=6550/weights.reduce((a,b)=>a+b)
+ let start=0
+ for(let i=1;i<count;i++){
+  const previous=path[i-1],t=i/count
+  const spread=(32+Math.min(150,end*.12))*(1-.56*t)
+  const noise=rngSample(2001)/1000-1
+  const trend=100+(end-100)*t**1.42
+  let next=Math.max(6,Math.round(trend+noise*spread))
+  if(Math.abs(next-previous)<5)next=previous+(noise<0&&previous>16?-9:9)
+  if(i===count-1&&next===end)next+=8
+  path.push(next)
+ }
+ path.push(end)
+ return path.slice(1).map((after,i)=>{
+  const before=path[i],amount=Math.abs(after-before)
+  const a=3+rngSample(6),b=2+rngSample(6)
+  const root=5+rngSample(10),square=Math.ceil(Math.sqrt(amount))+1
+  const [expr,term]=[
+   [a+' × '+b,a*b],
+   [square+'²',square*square],
+   ['√'+root**2,root],
+   [(amount+a)*b+' ÷ '+b,amount+a]
+  ][i%4]
+  const rest=Math.abs(amount-term),op=amount>=term?' + ':' − '
+  const span=unit*weights[i]
+  const step={before,after,amount,expr,term,rest,op,sign:after>before?'+':'−',start,span}
+  start+=span
+  return step
+ })
+}
+function rngLayout(phase,step){
+ const r=rngScene,tape=$('#rngTape'),parts=[]
+ r.phase=phase
+ r.tempo=phase ? step.span/2600 : 1
+ r.flies=phase===1&&step.span>300?2:0
+ function row(terms){
+  const pitch=10.5
+  let x=224-terms.reduce((n,[,s])=>n+s.length,0)*pitch/2
+  for(const [id,s,hot] of terms){
+   parts.push([id,s,x+s.length*pitch/2,225,18,hot?1:.55])
+   x+=s.length*pitch
+  }
+ }
+ if(!phase){
+  $('#rngRows').replaceChildren()
+  row([['base','x',true],['sign',' + '],['term','y',true]])
+  counter('1.00');sizeMultiplier(1,'1.00')
+  words($('#status'),'При выигрыше 1.01–'+rngRange(rngChance).max.toFixed(2)+'×')
+ }else{
+  const {before,amount,expr,term,rest,op,sign}=step
+  const base=['base',(before/100).toFixed(2)],operator=['sign',' '+sign+' ',phase>=3]
+  const action=['term',phase===1?expr:String(term),phase<=2]
+  const tail=rest?[['op',op,phase===2],['rest',String(rest),phase===2]]:[]
+  const divisor=['scale',' ÷ 100',phase===3]
+  if(phase<=2)row([base,operator,['open','('],action,...tail,['close',')'],divisor])
+  else if(phase===3)row([base,operator,['term',String(amount),true],divisor])
+  else row([base,operator,['term',(amount/100).toFixed(2),true]])
+ }
+ $('.rngScore').classList.remove('settled')
+ tape.style.visibility=''
+ tape.setAttribute('aria-label',parts.map(a=>a[1]).join(''))
+ rngGlyphs(parts)
+}
+async function rngRun(){
+ if(live||act.disabled)return
+ closeChoices()
+ const r=rngScene
+ stake=+bet.value
+ const draw=rngSample()
+ r.win=draw<rngChance*10000
+ r.count=rngRange(rngChance).count
+ r.offset=rngSample(r.count)
+ const x=r.win?(101+r.offset)/100:0
+ bank=Math.round((bank-stake)*100)/100
+ live=true;update()
+ r.begin=performance.now()
+ const wait=at=>new Promise(resolve=>setTimeout(resolve,Math.max(0,r.begin+at-performance.now())))
+ if(!reduced.matches){
+  r.steps=rngSteps(r.win?101+r.offset:0)
+  $('#rngRows').replaceChildren()
+  rngUniverse(r)
+  const motion=$('#result').scoreMotion
+  Object.assign(motion,{level:1,lastJolt:-Infinity,pendingJolt:false})
+  counter('1.00');sizeMultiplier(1,'1.00')
+  words($('#status'),'Расчёт множителя')
+  let cents=100
+  // Flights overlap the next reduction. Only the landing changes the score.
+  const events=[]
+  for(const step of r.steps){
+   const {start,span}=step
+   for(const [phase,fraction] of [[1,0],[2,.32],[3,.54],[4,.73]]){
+    events.push({at:start+span*fraction,run:()=>rngLayout(phase,step)})
+   }
+   const launch=start+span*.97,flight=165+span*.145
+   events.push({at:launch,run:()=>{
+    rngArchive(step)
+    rngConverge(Array.from($('#num').children),flight)
+    $('#rngTape').replaceChildren()
+    r.nodes.clear()
+   }})
+   events.push({at:launch+flight,run:()=>{
+    cents+=step.sign==='+'?step.amount:-step.amount
+    const now=performance.now()
+    if(step.sign==='−'&&cents>0)motion.pendingJolt=true
+    r.rollMs=step.span*.64
+    multiplierScore(motion,cents/100,now,false,2)
+    rngImpact(step)
+   }})
+  }
+  events.sort((a,b)=>a.at-b.at)
+  await new Promise(resolve=>{
+   let cursor=0
+   function frame(now){
+    while(cursor<events.length&&events[cursor].at<=now-r.begin)events[cursor++].run()
+    if(cursor===events.length)resolve()
+    else requestAnimationFrame(frame)
+   }
+   requestAnimationFrame(frame)
+  })
+ }
+ r.value=credit(x)
+ r.phase=15
+ $('#rngTape').replaceChildren()
+ r.nodes.clear()
+ $('.rngScore').classList.add('settled')
+ counter(x.toFixed(2),true)
+ sizeMultiplier(x,x.toFixed(2))
+ words($('#status'),'Выплата '+money(r.value))
+ jolt(!r.win,x)
+
+ renderHistory('#orbitPast',7)
+ $('#label').textContent=''
+ if(!reduced.matches){
+  await wait(r.lens.impact+350)
+  const compress=$('#result').animate([{transform:'none'},{transform:'scale(.76,.81)'}],
+   {duration:260,easing:'cubic-bezier(.55,0,.72,1)',fill:'forwards'})
+  await compress.finished
+  compress.cancel()
+  rngRelease(r)
+  await wait(r.lens.release+510)
+ }
+ live=false;update()
+}
+
 act.onclick=()=>{
  menu()
+ if(mode===7)return rngRun()
  if(mode===6)return warpAction()
  if(mode===5){
   if(live){if(gravityState.phase==='ready')gravityLaunch(gravityState);return}
