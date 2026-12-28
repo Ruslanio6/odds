@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Odds · Playground</title>
-<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="design.css?v=fixedUnits2">
 <style>
 /* Scene geometry and effects. Shared components live in design.css. */
 .dots{background:radial-gradient(#ffffff20 1px,transparent 1.3px) center/18px 18px;mask-image:radial-gradient(ellipse,#000 22%,transparent 72%);position:absolute;inset:0;z-index:-1}
@@ -80,6 +80,8 @@
 .orbTake{position:absolute;z-index:3;translate:-50% -50%;height:29px;white-space:nowrap;background:#242424;border-radius:10px;padding:0 9px;font-size:12px;font-variant-numeric:tabular-nums}
 #gravity+.spectator{width:100%}
 .charge{width:4px;height:10px;transform:skew(-15deg);border-radius:2px;background:#eee;transition:background .25s}
+#splitSkills{display:contents}
+#splitSkills[hidden]{display:none}
 .charge.spent{background:#343434}
 .warpScore{position:absolute;top:min(50%,calc(100% - 236px));transform:translateY(-50%);text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;--score-size:54px;--score-height:78px}
 #stage>.warpTrack{position:absolute;bottom:0;height:auto;width:100%;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 16% 84%,transparent);font-variant-numeric:tabular-nums}
@@ -87,7 +89,7 @@
 .warpScore #result small{margin-left:9px}
 .warpScore #detail{display:flex;gap:6px;justify-content:center}
 #warpTime{color:var(--muted);min-width:5ch;text-align:left}
-#warpCharges{display:inline-flex;align-items:center;gap:4px;padding-inline:12px}
+#warpCharges,#splitCharges{display:inline-flex;align-items:center;gap:4px;padding-inline:12px}
 #gameTools [data-skill]{overflow:hidden;isolation:isolate}
 [data-skill]::before{content:"";position:absolute;inset:0;z-index:-1;background:#ffffff19;transform-origin:left;transform:scaleX(var(--remaining,0))}
 #warpReading{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:12px;fill:#ddd}
@@ -109,7 +111,8 @@
 #rngEcho .answer{fill:white;font-weight:600}
 #rngTape .lit{filter:drop-shadow(0 0 4px #ffffff55)}
 </style>
-<canvas id="sky" aria-hidden="true"></canvas><main><nav aria-label="Игры"></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip" class="history" aria-label="История Crash"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="mode===5?gravityTake():towerTake()"></button><button id="action"></button></div></footer></main>
+<button hidden id="splitTest" role="switch" aria-checked="false" title="Тестовый раунд без списаний и записи в историю">Подкрутка<span aria-hidden="true"></span></button><canvas id="sky" aria-hidden="true"></canvas><main><nav aria-label="Игры"></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip" class="history" aria-label="История Crash"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="mode===8?splitTake():mode===5?gravityTake():towerTake()"></button><button id="action"></button></div></footer></main>
+<script src="split.js?v=charge2"></script>
 <script>
 const uiFont=getComputedStyle(document.body).fontFamily
 const $=s=>document.querySelector(s),stage=$('#stage'),bet=$('.field input'),act=$('#action'),fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2}),rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296
@@ -121,8 +124,9 @@ icons.push('M3 17h18v4H3z M6 10h12v4H6z M9 3h6v4H9z')
 icons.push('M19 6C14 0 2 6 3 14c1 8 14 10 18 1 3-8-10-12-13-5-2 6 7 8 8 3 1-3-3-4-4-2')
 icons.push('M2 6l7 4M2 18l7-4M22 6l-7 4M22 18l-7-4M12 2v5M12 17v5M12 12h.01')
 icons.push('M8 4H6Q4 4 4 7V9Q4 12 2 12Q4 12 4 15V17Q4 20 7 20H8M16 4H18Q20 4 20 7V9Q20 12 22 12Q20 12 20 15V17Q20 20 17 20H16M12 12h.1')
+icons.push('M15 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M21 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0')
 let firstTab=0
-const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity],['Warp',warp],['RNG',rngGame]]
+const games=[['Crash',plane],['Plinko',board],['Mines',grid],['Orbit',orbit],['Towers',towers],['Gravity',gravity],['Warp',warp],['RNG',rngGame],['Split',splitGame]]
 $('nav').innerHTML=games.map(([name],i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(i===1?4:1.8)+'" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'+name+'</button>').join('')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function motion(el,frames,duration=400,delay=0){
@@ -148,7 +152,7 @@ tools.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
  menu()
 })
 // All games share the same precision and rendering policy.
-const multiplierPrecision=[2,1,2,1,2,2,2,2]
+const multiplierPrecision=[2,1,2,1,2,2,2,2,2]
 function renderHistory(selector,game){
  const strip=$(selector)
  if(!strip)return
@@ -704,6 +708,7 @@ function update(){
  for(let e of [bet,$('#half'),$('#twice')])e.disabled=live
  $('#reset').disabled=live||balls>0
  extra.querySelectorAll('button').forEach(el=>el.disabled=live||balls>0)
+ if(mode===8)return splitUI(invalid)
  if(mode===7){
   act.parentElement.classList.remove('deciding')
   act.disabled=invalid||live
@@ -803,6 +808,7 @@ function show(i){
  if(live||balls){if(i!==mode){const label=$('#label');if(!label.firstChild)label.append(document.createTextNode(''));label.firstChild.textContent=mode===3?'Идёт вращение':balls?'Шары ещё летят ':'Заверши раунд '}return}
  let direction=Math.sign(i-mode);closeChoices();mode=i;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j===i))
  $('#label').textContent=''
+ $('#splitTest').hidden=i!==8
  tools.hidden=!!i;recent();menu();controls()
  sky.style.opacity=1
  if(!skyFrame||reduced.matches)skyLoop(performance.now())
@@ -993,7 +999,7 @@ function controls(){
  function options(title,key,items,value){
   return '<div class="choice"><button aria-expanded="false" class="chip">'+title+' <b>'+items.find(a=>a[0]===value)[1]+'</b></button><div class="variants" hidden>'+items.map(([v,name])=>'<button data-key="'+key+'" data-val="'+v+'" class="'+(value===v?'chosen':'')+'">'+name+'</button>').join('')+'</div></div>'
  }
- extra.innerHTML=mode===7?options('Шанс','rngChance',[5,10,20,25,50].map(n=>[n,n+'%']),rngChance)+'<div class="history" id="orbitPast" aria-label="История RNG"></div>':mode===6?warpTools(options):mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
+ extra.innerHTML=mode===8?splitTools(options):mode===7?options('Шанс','rngChance',[5,10,20,25,50].map(n=>[n,n+'%']),rngChance)+'<div class="history" id="orbitPast" aria-label="История RNG"></div>':mode===6?warpTools(options):mode===5?'<button id="impulse" title="Оттолкнуть шар и снизить риск следующего витка"><span>Импульс</span><i class="charge" data-n="1"></i><i class="charge" data-n="2"></i></button><button id="splitGravity">Разделить</button><div class="history" id="orbitPast" aria-label="История Gravity"></div>':mode===4?options('Риск','towerRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],towerRisk)+'<div class="history" id="orbitPast" aria-label="История Towers"></div>':mode===3?options('Риск','orbitRisk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],orbitRisk)+options('Секторов','orbitCount',[12,16,20].map(n=>[n,n]),orbitCount)+'<div class="history" id="orbitPast"></div>':mode===1?options('Риск','risk',[[0,'Низкий'],[1,'Средний'],[2,'Высокий']],risk)+options('Рядов','rows',[8,10,12].map(n=>[n,n]),rows)+options('Шаров','count',[1,3,5].map(n=>[n,n]),count):
  options('Бомбочек','mines',[1,3,5,10,15].map(n=>[n,n]),mines)+'<span class="history" id="mineHistory" aria-label="История Mines"></span>'
  if(mode===1){
   extra.insertAdjacentHTML('beforeend','<div class="history" id="plHistory" aria-label="Последние результаты"></div>')
@@ -1039,6 +1045,7 @@ function controls(){
   }
   switch(btn.dataset.key){
    case 'rngChance':rngChance=v;rngLayout(0);break
+   case 'splitRisk':changeSplitRisk(v);break
    case 'warpGoal':setWarpGoal(v);break
    case 'risk':risk=v;board();break
    case 'rows':rows=v;board();break
@@ -3723,6 +3730,7 @@ async function rngRun(){
 
 act.onclick=()=>{
  menu()
+ if(mode===8)return splitAction()
  if(mode===7)return rngRun()
  if(mode===6)return warpAction()
  if(mode===5){
