@@ -81,29 +81,23 @@
 #gravity+.spectator{width:100%}
 .charge{width:4px;height:10px;transform:skew(-15deg);border-radius:2px;background:#eee;transition:background .25s}
 .charge.spent{background:#343434}
-.warpScore{position:absolute;top:min(50%,calc(100% - 218px));transform:translateY(-50%);text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;--score-size:54px;--score-height:78px}
+.warpScore{position:absolute;top:min(50%,calc(100% - 236px));transform:translateY(-50%);text-align:center;pointer-events:none;font-variant-numeric:tabular-nums;--score-size:54px;--score-height:78px}
 #stage>.warpTrack{position:absolute;bottom:0;height:auto;width:100%;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 16% 84%,transparent);font-variant-numeric:tabular-nums}
+.warpScore #result{position:relative;bottom:9px}
+.warpScore #result small{margin-left:9px}
 .warpScore #detail{display:flex;gap:6px;justify-content:center}
 #warpTime{color:var(--muted);min-width:5ch;text-align:left}
-#gameTools [data-skill] .charge,.warpUsed .charge{margin-left:3px}
-#warpDouble,#warpOriginal{opacity:0;transition:opacity .32s}
-.reversed #warpDouble,.reversed #warpOriginal{opacity:1}
-#warpDouble text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
-.warpUsed{display:inline-flex;align-items:center}
-.warpScore{transition:translate .45s ease}
-#stage:has(#warpPlane.reversed) .warpScore{translate:0 -18px}
-#warpPlane{transform-origin:224px 19.5px;transition:transform .42s cubic-bezier(.3,.02,.18,1)}
-#warpPlane.reversed{transform:scaleY(-1)}
-#warpPlane.reversed text{transform-box:fill-box;transform-origin:center;scale:1 -1}
+#warpCharges{display:inline-flex;align-items:center;gap:4px;padding-inline:12px}
+#gameTools [data-skill]{overflow:hidden;isolation:isolate}
+[data-skill]::before{content:"";position:absolute;inset:0;z-index:-1;background:#ffffff19;transform-origin:left;transform:scaleX(var(--remaining,0))}
+#warpReading{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:12px;fill:#ddd}
+#warpCore{transition:fill .16s,stroke .16s}
+#warpHead.below #warpCore{fill:#222;stroke:white;stroke-width:1.5}
+#warpPolarity{position:absolute;top:10px;font-size:13px;color:var(--secondary);text-align:center}
 .warpTrack.boosting #warpLine{stroke-width:2.2;filter:drop-shadow(0 0 3px #ffffff90)}
 .warpTrack.boosting #warpHead{filter:drop-shadow(0 0 5px white)}
 #warpLine{transition:stroke-width .25s,filter .25s}
-#warpHint{font-variant-numeric:tabular-nums}
-.warpCompare{position:absolute;top:2px;display:grid;grid-template-columns:1fr auto 1fr;gap:2px 14px;text-align:center;pointer-events:none;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--muted);opacity:0;translate:0 4px;transition:opacity .18s,translate .22s}
-.warpCompare b{color:var(--text);font-weight:500}
-main:has([data-skill="invert"]:is(:hover,:focus-visible)) .warpCompare,.warpCompare.active{opacity:1;translate:0 0}
-@media(prefers-reduced-motion:reduce){.warpCompare{transition:none}}
-#warpEven,#warpLine,#warpHead{transition:opacity .35s}
+#warpEven,#warpHead{transition:opacity .35s}
 .watch :is(#warpLine,#warpHead){opacity:.48}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas><main><nav aria-label="Игры"></nav><section id="stage"></section><footer><section id="tools"><div id="past"><span id="strip" class="history" aria-label="История Crash"></span></div><div id="autoWrap"><button id="autoBtn" aria-expanded="false">Авто <span id="goal">Off</span></button><div id="options" inert><button data-x="0">Off</button><button data-x="1.5">1.5×</button><button data-x="2">2×</button><button data-x="3">3×</button><button data-x="5">5×</button><button data-x="10">10×</button></div></div></section><section id="gameTools" hidden></section><div class="bar"><span id="label"></span><span class="balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 5-4 5-4-5z" fill="currentColor"/></svg><span id="bank"></span><button id="reset" title="Сбросить демобаланс" aria-label="Сбросить демобаланс"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></span></div><div class="row"><div class="field"><input aria-label="Ставка" type=number min=1 step=1 inputmode=numeric value=10><button id="half">½</button><button id="twice">2×</button></div><button id="collectFloor" onclick="mode===5?gravityTake():towerTake()"></button><button id="action"></button></div></footer></main>
@@ -384,11 +378,8 @@ function towerSkySpeed(){
 }
 // Signed radial velocity. Collapse the streaks to points before changing direction.
 const warpBrake=460,warpHold=350
-// Both abilities pause the flight clock only while the stars are at rest.
 function warpClock(w,now){
- if(!w.skill)return now
- const stop=w.usedAt+warpBrake
- return now<stop?now:now<=stop+warpHold?stop:now-warpHold
+ return now-w.paused-Math.max(0,Math.min(w.freeze,now-w.usedAt))
 }
 function warpVelocity(ship,now,base){
  if(!ship.skill)return base
@@ -405,8 +396,12 @@ function warpVelocity(ship,now,base){
  const launch=1-Math.max(0,1-sinceLaunch/80)**3
  // Give early activations a visible kick even at low cruising speed.
  const kick=2.4*Math.exp(-Math.max(0,sinceLaunch-80)/135)
- if(ship.skill==='invert')return -(base+kick)*launch
- const remaining=Math.max(0,Math.min(1,(ship.boostEnd-warpClock(ship,now))/350))
+ if(ship.skill==='extend'){
+  const u=Math.min(1,sinceLaunch/ship.reverseMs)
+  if(u<1)return -launch*(2.6+3.8*Math.sin(Math.PI*u)+kick)*Math.min(1,(1-u)*5)
+  return (base+kick+1.8*Math.exp(-(sinceLaunch-ship.reverseMs)/380))*(1-Math.exp(-(sinceLaunch-ship.reverseMs)/110))
+ }
+ const remaining=Math.max(0,Math.min(1,(ship.boostEnd-warpClock(ship,now)+ship.start)/350))
  return launch*(base*(1+.85*remaining*remaining*(3-2*remaining))+kick)
 }
 function skyLoop(now){
@@ -452,7 +447,7 @@ function skyLoop(now){
  const view=cruise?stage.getBoundingClientRect():null
  const drift=ship?(1.2+5*drive**4)*Math.min(1,Math.abs(thrust)):0
  const vx=view?view.left+view.width/2+drift*Math.sin(now*.016):0
- const vy=view?view.top+Math.min(view.height/2,view.height-218)+drift*Math.cos(now*.012):0
+ const vy=view?view.top+Math.min(view.height/2,view.height-236)+drift*Math.cos(now*.012):0
  const impact=cruise&&!reduced.matches?trip?.impact:null
  const impactAge=impact?(now-impact.at)/1000:Infinity
  const rect=mode===3?stage.getBoundingClientRect():null
@@ -463,7 +458,7 @@ function skyLoop(now){
  if(cruise){
   const advance=dt*thrust*(.55+z*.86)*(1-lensMix)
   star.x+=(star.x-vx)*advance;star.y+=(star.y-vy)*advance
-  if(thrust<0&&ship?.skill==='invert'&&now-ship.usedAt>warpBrake+warpHold&&Math.hypot(star.x-vx,star.y-vy)<45){
+  if(thrust<0&&ship?.skill==='extend'&&now-ship.usedAt>warpBrake+warpHold&&Math.hypot(star.x-vx,star.y-vy)<45){
    // Re-enter at the perimeter once a receding star has faded into the centre.
    const edge=Math.random()*2*(skyW+skyH)
    if(edge<2*skyW){
@@ -1003,7 +998,7 @@ function controls(){
    return
   }
   switch(btn.dataset.key){
-   case 'target':setWarpTarget(v);break
+   case 'warpGoal':setWarpGoal(v);break
    case 'risk':risk=v;board();break
    case 'rows':rows=v;board();break
    case 'count':count=v;launched=0;words($('#result'),'×'+count);break
@@ -2677,45 +2672,62 @@ function gravityPaint(g,now,dt){
  }
 }
 
-// Warp. Schedule the rhythm independently of the destination. Normalizing
-// squared signal strength keeps longer flights from resolving much earlier.
-const warpSeconds=10,warpTargets=[1.5,2,3,5,10,50]
-let warpTarget=3,trip=null,thrust=0
-const warpNames={boost:'Форсаж',invert:'Разворот'}
+// Warp uses integer hundredths for the payout.
+const warpSeconds=10,warpGap=2,warpGapWidth=warpGap*60
+let trip=null,thrust=0,warpGoal=3
+function warpAdvance(w,until,random=rnd){
+ const end=Math.min(w.n,until)
+ while(w.path.length<=end){
+  const i=w.path.length,left=w.n-i
+  if(!left){
+   // Only the last tick can settle the flight.
+   w.cents=random()<w.cents/w.cap?w.cap:0
+  }else{
+   if(i>w.regimeEnd){
+    w.regimeEnd=i+5+Math.floor(random()*18)
+    w.volatility=.62+.76*random()
+   }
+   // Build variance over several seconds, then resolve the remaining distance.
+   const room=Math.min(w.cents,w.cap-w.cents)
+   const ms=i*50
+   const active=ms>w.boostStart&&ms<=w.boostEnd
+   // Each press adds a short burst, even when extending an active boost.
+   const kick=active?Math.max(0,1-(ms-w.boostStart)/500)**2:0
+   const boost=active?2.35+.85*kick:1
+   const scale=Math.min(room,Math.sqrt(room*100))
+   const cruise=.071*Math.min(1,room/75)*boost*w.volatility
+   const closing=Math.max(0,1-left/78)
+   const pressure=.78*closing**2.2*(active?1+.85*kick:1)
+   const limit=(.085+.32*closing**5)*(active?1.65+.45*kick:1)
+   const step=Math.round((cruise*scale+pressure*room)*(.62+.76*random()))
+   // Ease the approach inside the last few hundredths.
+   const edgeLimit=Math.max(1,Math.round(room*(.12+.85*Math.min(1,room/28))))
+   const bend=active&&room<35?Math.max(1,Math.ceil(room*(.15+.65*closing**6+.5*kick))):edgeLimit
+   const move=Math.min(room-1,edgeLimit,bend,Math.max(1,step),Math.ceil(w.cap*limit))
+   w.cents+=random()<.5?-move:move
+  }
+  w.path.push(w.cents/100)
+ }
+ return w.path.length-1
+}
 function warpTools(options){
  const history='<div class="history" id="orbitPast" aria-label="История Warp"></div>'
- const targets=warpTargets.map(v=>[v,v+'×'])
- if(!live)return options('Цель','target',targets,warpTarget)+history
- if(trip.skill||trip.paid!==null){
-  const name=trip.skill?warpNames[trip.skill]:'Просмотр'
-  return `<div class="choice"><span class="chip warpUsed">${name} <b id="warpCourse"></b>${trip.skill?'<i class="charge spent" aria-hidden="true"></i>':''}</span></div>`+history
- }
- const tag=(key,title,hint)=>`<div class="choice"><button class="chip" data-skill="${key}" title="${title}">${warpNames[key]}<b${key==='invert'?' id="warpHint"':''}>${hint}</b><i class="charge" aria-hidden="true"></i></button></div>`
- return tag('boost','Усилить колебания на 3 секунды. Исход сохранится','3 с')+
-  tag('invert','Поменять исход на противоположный. Призрачный шарик покажет полёт без разворота','')+history
+ if(!live)return options('Цель','warpGoal',[2,3,5,10].map(v=>[v,v+'×']),warpGoal)+history
+ if(trip.paid!==null)return '<span>Просмотр</span>'+history
+ const tag=(key,name,title)=>`<div class="choice"><button class="chip" data-skill="${key}" title="${title}">${name}</button></div>`
+ return '<div class="choice"><span class="chip" id="warpCharges" role="img"><i class="charge"></i><i class="charge"></i></span></div>'+
+  tag('boost','Форсаж','Усилить колебания на 3 секунды')+
+  tag('extend','+3 с','Добавить 3 секунды к полёту')+history
 }
 function warpAvailability(w){
- if(!live)return
- const info=$('#warpCourse')
- if(info){
-  const left=w.boostEnd-warpClock(w,performance.now())
-  const target=w.target<.005?'<0.01':w.target.toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:w.target<1?2:0})
-  const text=left>0?(left/1000).toFixed(1).replace('.',',')+' с':target+'×'
-  if(info.textContent!==text)info.textContent=text
-  return
- }
- const hint=$('#warpHint')
- if(hint){
-  const inverse=w.target*w.p/(1-w.p)
-  const payout=(inverse<.005?'<0.01':inverse.toFixed(2))+'×'
-  const text='цель '+payout
-  if(hint.textContent!==text){
-   hint.textContent=text
-   $('#turnPayout').textContent=payout
-  }
- }
+ if(!live||w.paid!==null)return
+ const charges=$('#warpCharges')
+ if(!charges)return
+ charges.setAttribute('aria-label','Осталось зарядов '+w.energy+' из 2')
+ Array.from(charges.children).forEach((dot,i)=>dot.classList.toggle('spent',i>=w.energy))
  extra.querySelectorAll('[data-skill]').forEach(btn=>{
-  btn.disabled=!!w.transfer||(btn.dataset.skill==='invert'&&(w.p<=0||w.p>=1))
+  btn.disabled=!!w.transfer||!w.energy||performance.now()<w.unlock
+  if(btn.dataset.skill==='boost')btn.style.setProperty('--remaining',Math.min(1,Math.max(0,(w.boostEnd-w.elapsed)/3000)))
  })
 }
 function refreshWarpTools(w){
@@ -2723,123 +2735,111 @@ function refreshWarpTools(w){
  controls()
  renderHistory('#orbitPast',6)
  warpAvailability(w)
- extra.querySelectorAll('.choice').forEach((el,i)=>revealOption(el,w.skill?2:i))
+ extra.querySelectorAll('.choice').forEach(revealOption)
 }
 function warpUse(skill){
  const w=trip,now=performance.now()
- if(mode!==6||!live||w.transfer||w.skill||w.paid!==null||now>=w.start+warpSeconds*1000)return
- const value=w.p*w.target,i=w.index,n=w.n-i
- if(skill!=='boost'&&skill!=='invert')return
- if(skill==='invert'&&(w.p<=0||w.p>=1))return
- const past=w.path.slice(0,i+1)
- if(skill==='boost'){
-  // Use stronger signals for three seconds without changing the hidden outcome.
-  const future=warpRoute(w.target,n,rnd,w.p,w.path[w.n],true)
-  w.path.splice(i+1,n,...future.slice(1))
-  w.boostEnd=Math.min(w.start+warpSeconds*1000,now+3000)
-  w.boostIndex=i
-  $('.warpTrack').classList.add('boosting')
+ if(mode!==6||!live||w.transfer||!w.energy||now<w.unlock||w.paid!==null)return
+ const elapsed=warpClock(w,now)-w.start
+ if(elapsed>=w.n*50)return
+ const extend=skill==='extend'
+ w.paused+=w.freeze
+ w.usedAt=now
+ w.entrySpeed=thrust
+ w.skill=skill
+ w.energy--
+ w.reverseMs=extend?650:0
+ w.freeze=reduced.matches?0:warpBrake+warpHold+w.reverseMs
+ w.unlock=now+w.freeze
+ if(extend){
+  w.n+=60
+  w.slide=!reduced.matches
+  if(!w.slide)$('#warpTicks').innerHTML=warpRuler(false,w.n/20)
+  w.fromTime=w.n/20-3-elapsed/1000
  }else{
-  w.original={path:w.path,target:w.target}
-  w.path=w.path.map(p=>1-p)
-  w.target=value/w.path[i]
-  $('#warpPlane').classList.add('reversed')
-  $('.warpCompare').classList.add('active')
-  w.p=w.path[i]
-  if(!reduced.matches)w.remap={at:now,past}
-  warpGuide(w.target)
+  w.boostStart=elapsed
+  w.boostEnd=Math.max(w.boostEnd,elapsed)+3000
+  $('.warpTrack').classList.add('boosting')
  }
- const ghosts=[]
  if(!reduced.matches){
-  for(const item of extra.querySelectorAll('.choice:not(.covered):not(.unfold)')){
-   const ghost=item.cloneNode(true)
-   ghost.inert=true
-   ghost.style.cssText='position:absolute;left:'+item.offsetLeft+'px;pointer-events:none'
-   ghost.querySelector('.variants')?.remove()
-   ghost.querySelectorAll('button').forEach(btn=>btn.removeAttribute('data-skill'))
-   ghosts.push(ghost)
+  pulse(extra.querySelector('[data-skill="'+skill+'"]'),.91)
+  const dot=$('#warpCharges').children[w.energy]
+  dot.animate([{opacity:1,background:'#fff',scale:'1 1.5'},{opacity:1,background:'#343434',scale:'1'}],360)
+  const burst=$('#warpBurst')
+  burst.setAttribute('transform',`translate(224 ${w.y}) scale(.85)`)
+  cashFlash(burst.querySelector('#cashFlash'))
+ }
+ warpAvailability(w)
+}
+function warpSlide(w,now){
+ const u=Math.min(1,Math.max(0,(now-w.usedAt-warpBrake-warpHold)/w.reverseMs))
+ const ease=1-(1-u)**3*(1+3*u-12*u*u)
+ const ticks=$('#warpTicks')
+ if(!u)return
+ ticks.setAttribute('transform',`translate(${180*(ease-1)} 0)`)
+ if(!w.wave){
+  w.wave=true
+  ticks.innerHTML=warpRuler(false,w.n/20)
+  // Reveal the three added seconds from the old boundary outwards.
+  for(const tick of ticks.querySelectorAll('path')){
+   const x=parseFloat(tick.getAttribute('d').slice(1))
+   if(x<0||x>=180)continue
+   const delay=25+(180-x)*1.65
+   tick.animate([{opacity:.09,translate:'0 4px'},{opacity:+tick.getAttribute('opacity'),translate:'0 0'}],
+    {duration:210,delay,fill:'backwards',easing:'ease-out'})
   }
- }
- w.entrySpeed=thrust;w.skill=skill;w.usedAt=now
- refreshWarpTools(w)
- for(const ghost of ghosts){
-  extra.append(ghost)
-  ghost.animate([{opacity:.7},{opacity:0,transform:'translateY(-6px) scale(.92)'}],155).onfinish=()=>ghost.remove()
- }
- warpDetail(w)
- hit($('#warpHead'),14,48)
- pulse($('#result'),.94)
-}
-function warpGuide(value){
- const guide=$('#warpEven'),old=getComputedStyle(guide).transform
- guide.style.opacity=value<1?'0':'1'
- guide.setAttribute('transform','translate(0 '+(60-112/Math.max(1,value))+')')
- glideWarp(guide,old)
-}
-function warpRoute(target,n,random=rnd,p=.97/target,win=random()<p,boost=false){
- const path=[p]
- const signals=[]
- let energy=0
- for(let start=1;start<n;){
-  const duration=24+Math.floor(random()*26)
-  const width=4+random()*5
-  const peak=start+duration*(.26+.26*random())
-  const tilt=random()<.5?1:-1
-  const amplitude=.8+random()*.55
-  const end=Math.min(n,start+duration)
-  for(let i=start;i<end;){
-   const surge=Math.exp(-.5*((i-peak)/width)**2)
-   const weight=(.19+amplitude*surge)*(1+.8*(i/n)**3)
-   signals.push({i,weight,bias:.5+tilt*(.1+.12*surge)})
-   energy+=weight*weight
-   i+=boost&&i<=60?2:surge>.45?2:4
+  for(const el of ticks.querySelectorAll('text')){
+   const x=+el.getAttribute('x')
+   if(x<180){
+    el.animate([{opacity:0,translate:'0 9px',filter:'blur(2px)'},
+     {offset:.68,opacity:1,translate:'0 -2px',filter:'blur(0px)'},
+     {opacity:1,translate:'0 0',filter:'blur(0px)'}],
+     {delay:25+(180-x)*1.65,duration:290,fill:'backwards',easing:'cubic-bezier(.22,.7,.28,1)'})
+    continue
+   }
+   const d=(x-w.x-180)/60
+   if(Math.abs(d)>7)continue
+   el.animate([{translate:'0 0'},{translate:'0 -7px',opacity:.45},{translate:'0 2px'},{translate:'0 0'}],{delay:Math.max(0,4-d)*27,duration:360})
   }
-  start=end
+  const halo=$('#warpHead circle')
+  halo.animate([{transform:'scale(.55)',fill:'#ffffffbb'},{transform:'scale(3.8)',opacity:0}],620)
  }
- // Asymmetric signals give small runs and occasional larger corrections.
- // Update by their exact likelihood ratios. The expected quote stays unchanged.
- let odds=Math.log(p/(1-p)),k=0
- for(let i=1;i<n;i++){
-  if(signals[k]?.i===i){
-   const {weight,bias}=signals[k++]
-   const base=Math.hypot(weight*Math.sqrt(1.12/energy),.49/Math.sqrt(n-i+2))
-   const strength=boost&&i<=60?Math.max(.13,base*2.3):base
-   const shift=Math.min(.24,strength*Math.sqrt(bias*(1-bias)))
-   const a=bias+shift,b=bias-shift
-   const up=random()<(win?a:b)
-   odds+=up?Math.log(a/b):Math.log((1-a)/(1-b))
+ $('#warpTime').textContent='· '+(Math.ceil((w.fromTime+3*Math.min(1,ease))*10)/10).toFixed(1).replace('.',',')+' с'
+ if(u===1){w.slide=false;w.wave=false;ticks.removeAttribute('transform')}
+}
+function warpBaseline(goal){return 60-112/goal}
+function setWarpGoal(goal){
+ const w=trip,guide=$('#warpEven')
+ const from=guide.transform.baseVal.getItem(0).matrix.f
+ const to=warpBaseline(goal),start=performance.now()
+ warpGoal=goal
+ $('#warpPolarity').textContent='Цель '+goal+'×'
+ if(!w.progress)w.cap=goal*100
+ cancelAnimationFrame(w.glide)
+ function glide(now){
+  if(trip!==w||mode!==6)return
+  const t=reduced.matches?1:Math.min(1,(now-start)/420)
+  const y=to+(from-to)*(1-t)**4
+  guide.setAttribute('transform',`translate(0 ${y})`)
+  if(!w.progress){
+   w.baseline=y
+   warpTrace(w,0,0)
   }
-  path.push(1/(1+Math.exp(-odds)))
+  if(t<1)w.glide=requestAnimationFrame(glide)
  }
- path.push(+win)
- return path
+ glide(start)
 }
-// The tape travels 60 SVG units per second, independent of quote updates.
-const warpGap=2,warpGapWidth=warpGap*60
-function glideWarp(el,from){
- if(!from||reduced.matches)return
- el.getAnimations().forEach(a=>a.cancel())
- const to=getComputedStyle(el).transform
- if(from!==to)el.animate([{transform:from},{transform:to}],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)'})
+function warpY(multiplier){
+ const base=trip.baseline
+ return multiplier<=1?60-(60-base)*multiplier:base-(base+52)*Math.log(multiplier)/Math.log(trip.cap/100)
 }
-function setWarpTarget(value){
- warpTarget=value
- warpGuide(value)
- if(trip.progress===1)return
- const w=trip
- w.target=value
- w.p=w.path[0]=.97/value
- const head=$('#warpHead'),before=getComputedStyle(head).transform
- warpTrace(w,0,0)
- glideWarp(head,before)
-}
-function warpRuler(restart){
+function warpRuler(restart,duration=warpSeconds){
  let ticks='',labels=''
- for(let j=-40;j<=warpSeconds*10+40;j++){
+ for(let j=-40;j<=duration*10+40;j++){
   const x=j*6,major=j%10===0
-  const next=j/10-warpSeconds-warpGap
-  const seconds=j<0&&restart?-warpGap-j/10:j>warpSeconds*10?warpSeconds-next:warpSeconds-j/10
-  const inside=seconds>=0&&seconds<=warpSeconds
+  const next=j/10-duration-warpGap
+  const seconds=j<0&&restart?-warpGap-j/10:j>duration*10?warpSeconds-next:duration-j/10
+  const inside=seconds>=0&&(j<=duration*10?seconds<=duration:next>=0)
   ticks+=`<path d="M${x} 70v${major?11:j%5?4:7}" stroke="white" opacity="${!inside ? .09 : major ? .64 : .25}"/>`
   if(major&&inside)labels+=`<text x="${x}" y="98" fill="${seconds?'#999':'#fff'}">${seconds} с</text>`
  }
@@ -2847,14 +2847,11 @@ function warpRuler(restart){
 }
 function warp(run=false){
  const previous=run&&trip?.progress===1?trip:null
- const oldGuide=run?getComputedStyle($('#warpEven')).transform:null
  const transfer=previous&&!reduced.matches?320:0
  const n=warpSeconds*20
- const w=trip={n,target:warpTarget,initialSpeed:Math.max(.16,thrust),path:run?warpRoute(warpTarget,n):[.97/warpTarget],running:run,
-  start:performance.now()+transfer,transfer,index:-1,paid:null,progress:0,p:.97/warpTarget,level:1,lastJolt:-Infinity,joltDuration:0,previousY:previous?.y,previousLength:previous?.n}
- stage.innerHTML=`<div class="warpCompare"><span>Без разворота</span><span></span><span>С разворотом</span>
- <span>0×</span><span>→</span><b id="turnPayout"></b>
- <span>${warpTarget}×</span><span>→</span><b>0×</b></div>
+ const w=trip={n,baseline:warpBaseline(warpGoal),initialSpeed:Math.max(.16,thrust),cents:97,cap:warpGoal*100,energy:2,boostStart:0,boostEnd:0,elapsed:0,paused:0,freeze:0,usedAt:0,unlock:0,path:[.97],regimeEnd:0,running:run,
+  start:performance.now()+transfer,transfer,index:-1,paid:null,progress:0,p:.97,level:1,lastJolt:-Infinity,joltDuration:0,previousY:previous?.y,previousLength:previous?.n}
+ stage.innerHTML=`<div id="warpPolarity">Цель ${warpGoal}×</div>
  <div class="warpScore"><strong id="result"><span id="num"></span><small>×</small></strong><span id="detail"><span id="warpPayout"></span><span id="warpTime"></span></span></div>
  <svg class="warpTrack" viewBox="0 -66 448 171" aria-hidden="true">
  <defs><linearGradient id="warpTrail" gradientUnits="userSpaceOnUse" x1="-220" x2="0">
@@ -2862,123 +2859,101 @@ function warp(run=false){
  <linearGradient id="warpOldTrail" href="#warpTrail"/>
  <linearGradient id="haze" x2="0" y2="1"><stop stop-color="white" stop-opacity=".13"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>
  <g id="warpPlane">
- <g id="warpEven" transform="translate(0 ${60-112/warpTarget})">
-  <path d="M0 0H348M374 0H448" stroke="#ffffff4d" stroke-dasharray="3 5" stroke-linecap="round"/>
-  <text x="361" y="4" fill="#aaa" text-anchor="middle" font-size="11">1×</text>
+ <g id="warpEven" transform="translate(0 ${w.baseline})">
+  <path d="M0 0H350M380 0H448" stroke="#ffffff4d" stroke-dasharray="3 5" stroke-linecap="round"/>
+  <text x="365" y="4" fill="#aaa" text-anchor="middle" font-size="11">1×</text>
  </g>
  <path d="M0 70H448" stroke="#ffffff28"/>
  <g id="warpTape" text-anchor="middle" font-size="12">
  <g id="warpTicks">${warpRuler(previous)}</g>
  ${previous?`<path id="warpOld" transform="translate(${-previous.n*3-warpGapWidth} 0)" d="${previous.line}" stroke="url(#warpOldTrail)" fill="none" stroke-width="1.6"/>`:''}
- <path id="warpOriginal" stroke="url(#warpTrail)" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="3 4" stroke-linecap="round" fill="none"/>
  <path id="warpFill" fill="url(#haze)"/><path id="warpLine" fill="none" stroke="url(#warpTrail)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
  <circle id="warpPin" r="3" fill="#fff" visibility="hidden"/>
  </g>
  <path id="warpGuide" stroke="#ffffff55" stroke-dasharray="2 4"/>
  <path d="M224 64V81" stroke="white" stroke-width="2" stroke-linecap="round"/>
- <g id="warpDouble"><circle r="6.5" fill="#ffffff10"/><circle r="3.5" fill="#999"/>
- <text x="11" y="4" font-size="11" fill="#aaa" id="warpAlternative"></text></g>
- <g id="warpHead"><g><circle r="12" fill="#ffffff0e"/><circle r="7" fill="#ffffff23"/><circle r="4" fill="white"/></g></g>
+ <g id="warpReadout"><text id="warpReading" x="16" y="4"></text></g>
+ <g id="warpHead"><g><circle r="12" fill="#ffffff0e"/><circle r="7" fill="#ffffff23"/><circle id="warpCore" r="4" fill="white"/></g></g>
  <g id="warpBurst">${flashShape()}</g>
  ${cashBadge("warpBadge")}</g></svg>`
- if(previous?.skill==='invert'&&!reduced.matches){
-  const plane=$('#warpPlane')
-  plane.animate([{transform:'scaleY(-1)'},{transform:'scaleY(1)'}],{duration:transfer,easing:'ease-in-out'})
-  for(const text of plane.querySelectorAll('text')){
-   text.style.transformBox='fill-box';text.style.transformOrigin='center'
-   text.animate([{scale:'1 -1'},{scale:'1 1'}],{duration:transfer,easing:'ease-in-out'})
-  }
- }
- glideWarp($('#warpEven'),oldGuide)
  renderHistory('#orbitPast',6)
  warpPaint(w,0,w.start-transfer)
  if(run)requestAnimationFrame(now=>warpTick(w,now))
 }
 function warpQuote(w){
- return Math.floor(stake*w.target*w.p*100+1e-7)/100
+ return stake*w.cents/100
 }
 function warpDetail(w){
- const x=w.p*w.target
+ const x=w.p
  const amount=w.running||w.progress?warpQuote(w):Math.floor((+bet.value||0)*x*100+1e-7)/100
  const detail=$('#warpPayout')
  if(w.paid!==null)payoutLine(detail,w.paid,amount-w.paid)
  else detail.textContent=money(amount)
  if($('#amount'))$('#amount').textContent=money(amount)
 }
-function warpTrace(w,offset,i,landingY,clock=performance.now()){
+function warpTrace(w,offset,i,landingY){
  const first=Math.max(0,i-78)
  const start=first*3
- // Smooth the trace with revealed samples only. The quote itself is unchanged.
- // Blend the samples once so the ball and the trace stay connected.
- const blend=w.remap?Math.max(0,1-(clock-w.remap.at)/420)**3:0
- if(!blend)w.remap=null
- const sample=k=>{
-  const index=Math.max(0,k),p=w.path[index]
-  if(!blend)return p
-  const past=w.remap.past
-  return p+(past[Math.min(index,past.length-1)]-p)*blend
- }
- const height=j=>j>w.boostIndex&&j<=w.boostIndex+60
-  ?60-112*(.87*sample(j-1)+.13*sample(j-2))
-  :60-112*(.55*sample(j-1)+.35*sample(j-2)+.10*sample(j-3))
+ const sample=k=>w.path[Math.max(0,k)]
+ const height=j=>warpY(sample(j-1))
+ // Carry velocity through consecutive moves, easing to rest only at a turn.
+ const slope=(a,b,c)=>(b-a)*(c-b)>0?2*(b-a)*(c-b)/(c-a):0
  const x=i*3
  const u=i===w.n?0:(offset-x)/3
  function trace(at,landing){
   let line='M'+start+' '+at(first)
   for(let j=first;j<i;j++){
-   const end=(j+1)*3,mid=end-1.5
-   line+='C'+mid+' '+at(j).toFixed(2)+' '+mid+' '+at(j+1).toFixed(2)+' '+end+' '+at(j+1).toFixed(2)
+   const end=(j+1)*3,a=at(j),b=at(j+1)
+   const out=slope(at(j-1),a,b),incoming=slope(a,b,at(j+2))
+   line+='C'+(end-2)+' '+(a+out/3).toFixed(2)+' '+(end-1)+' '+(b-incoming/3).toFixed(2)+' '+end+' '+b.toFixed(2)
   }
-  const from=at(i),next=at(i+1)
-  const y=landing??(from+(next-from)*(reduced.matches?1:u*u*(3-2*u)))
-  const middle=(offset+x)/2
-  line+='C'+middle+' '+from+' '+middle+' '+y+' '+offset+' '+y
+  const from=at(i),next=at(i+1),v=slope(at(i-1),from,next)
+  const t=reduced.matches?1:Math.min(1,Math.max(0,u))
+  const y=landing??(from+(next-from)*t*t*(3-2*t)+v*t*(1-t)**2)
+  const dx=(offset-x)/3
+  line+='C'+(x+dx)+' '+(from+v*dx/3)+' '+(offset-dx)+' '+y+' '+offset+' '+y
   return {line:offset<0?'':line,y}
  }
- const {line,y}=trace(height,landingY??(i===w.n&&reduced.matches?60-112*w.path[i]:undefined))
- if(w.original){
-  // Replay the untouched first route in its original scale, with no second draw.
-  const p=k=>w.original.path[Math.max(0,k)]
-  const originalHeight=j=>60-112*(.55*p(j-1)+.35*p(j-2)+.10*p(j-3))
-  const ghost=trace(originalHeight,i===w.n?8-y:undefined)
-  $('#warpOriginal').setAttribute('d',ghost.line)
-  $('#warpDouble').setAttribute('transform',`translate(224 ${ghost.y})`)
-  const alternative=Math.floor(p(i)*w.original.target*100+1e-7)/100
-  const label=$('#warpAlternative'),text='Без разворота '+alternative.toFixed(2)+'×'
-  if(label.textContent!==text)label.textContent=text
- }
+ const {line,y}=trace(height,landingY??(i===w.n&&reduced.matches?warpY(w.path[i]):undefined))
+ $('#warpReadout').setAttribute('transform',`translate(224 ${Math.min(54,y)})`)
+ const reading=$('#warpReading')
+ const text=w.path[i].toFixed(2)+'×'
+ if(reading.textContent!==text)reading.textContent=text
+ $('#warpHead').classList.toggle('below',w.cents<100)
  w.line=line;w.y=y;w.x=offset
  $('#warpLine').setAttribute('d',line)
- $('#warpFill').setAttribute('d',line?line+'V70H'+start+'Z':'')
+ $('#warpFill').setAttribute('d',line?line+'V'+w.baseline+'H'+start+'Z':'')
  $('#warpGuide').setAttribute('d',`M224 ${y}V64`)
  $('#warpHead').setAttribute('transform',`translate(224 ${y})`)
 }
 function placeWarpBadge(w,offset){
  const x=224+w.cashX-offset
- $('#warpBadge').setAttribute('transform',`translate(${x} ${w.cashY})`)
+ $('#warpBadge').setAttribute('transform',`translate(${x-18} ${w.cashY})`)
 }
 function warpPaint(w,t,now){
- const i=Math.floor(t*w.n),elapsed=t*warpSeconds
- if(w.original&&now-w.usedAt>2400)$('.warpCompare').classList.remove('active')
- if(w.boostEnd&&now>=w.boostEnd)$('.warpTrack').classList.remove('boosting')
+ const duration=w.n/20
+ const i=warpAdvance(w,Math.floor(t*w.n))
+ const elapsed=t*duration
+ w.elapsed=elapsed*1000
+ if(w.boostEnd&&w.elapsed>=w.boostEnd)$('.warpTrack').classList.remove('boosting')
  w.progress=t
  const remaining=w.transfer?Math.min(1,Math.max(0,(w.start-now)/w.transfer)):0
  const shift=remaining*remaining*(3-2*remaining)
- const offset=shift?-warpGapWidth*shift:(reduced.matches?i*3:elapsed*60)
+ const offset=shift?-warpGapWidth*shift:(reduced.matches||i===w.n?i*3:elapsed*60)
  $('#warpTape').setAttribute('transform',`translate(${224-offset} 0)`)
  $('#warpTrail').setAttribute('gradientTransform',`translate(${offset} 0)`)
  if(w.previousLength)$('#warpOldTrail').setAttribute('gradientTransform',`translate(${offset+w.previousLength*3+warpGapWidth} 0)`)
- const jumpY=shift?w.previousY*shift+(60-112*w.path[0])*(1-shift):undefined
- warpTrace(w,offset,i,jumpY,now)
+ const jumpY=shift?w.previousY*shift+warpY(w.path[0])*(1-shift):undefined
+ warpTrace(w,offset,i,jumpY)
  if(w.paid!==null)placeWarpBadge(w,offset)
- const time='· '+(Math.ceil((warpSeconds-elapsed)*10)/10).toFixed(1).replace('.',',')+' с'
- if($('#warpTime').textContent!==time)$('#warpTime').textContent=time
+ const time='· '+(Math.ceil((duration-elapsed)*10)/10).toFixed(1).replace('.',',')+' с'
+ if(!w.slide&&$('#warpTime').textContent!==time)$('#warpTime').textContent=time
  if(w.index===i)return
- const p=w.path[i],change=p-w.p
+ const p=w.cents/100,change=p-w.p
  w.p=p;w.index=i
  warpAvailability(w)
- if(i===w.n){counter((p*w.target).toFixed(2));sizeMultiplier(p*w.target,(p*w.target).toFixed(2))}
- else multiplierScore(w,p*w.target,now)
+ if(i===w.n){counter(p.toFixed(2));sizeMultiplier(p,p.toFixed(2))}
+ else multiplierScore(w,p,now)
  if(change<-.065&&now-w.lastJolt>340&&i<w.n&&!reduced.matches){
   pulse($('#result'),.91);w.lastJolt=now
  }
@@ -2992,9 +2967,9 @@ function warpPaint(w,t,now){
 // A direct fall, followed by a localized impact at the settled quote.
 function warpLanding(w){
  if(reduced.matches)return
- const direction=w.p?-1:1,end=60-112*w.p
+ const end=warpY(w.path[w.n]),direction=end<w.y?-1:1
  const distance=Math.abs(end-w.y)
- const fall=Math.sqrt(2*distance/.0045)
+ const fall=distance?Math.max(110,Math.sqrt(2*distance/.0028)):0
  const strength=Math.min(1,.35+fall*.003)
  const head=$('#warpHead'),body=head.querySelector('g')
  const start=performance.now(),origin=w.y
@@ -3002,7 +2977,7 @@ function warpLanding(w){
   if(mode!==6||trip!==w)return
   const ms=Math.max(0,now-start)
   const u=fall?Math.min(1,ms/fall):1
-  const y=origin+(end-origin)*u*u
+  const y=origin+(end-origin)*u*u*(2-u)
   warpTrace(w,w.n*3,w.n,u===1?end:y)
   const stretch=1+.42*u*u
   body.setAttribute('transform',`scale(${1/Math.sqrt(stretch)} ${stretch})`)
@@ -3058,22 +3033,23 @@ function warpImpact(w,body,direction,strength){
    {transform:'none'}
   ],{delay:d*55,duration:385+power*210})
  }
- if(w.p)jolt(false,3)
+ if(w.p>=1)jolt(false,3)
  else if(w.paid===null)jolt(true)
 }
 function warpTick(w,now){
  if(mode!==6||trip!==w||!w.running)return
  const clock=warpClock(w,now)
- const t=Math.min(1,Math.max(0,(clock-w.start)/(warpSeconds*1000)))
+ const t=Math.min(1,Math.max(0,(clock-w.start)/(w.n*50)))
  warpPaint(w,t,clock)
+ if(w.slide)warpSlide(w,now)
  if(w.transfer&&now>=w.start){w.transfer=0;warpUI(false)}
- if(t<1){requestAnimationFrame(time=>warpTick(w,time));return}
+ if(w.progress<1){requestAnimationFrame(time=>warpTick(w,time));return}
  w.running=live=false
- $('.warpCompare').classList.remove('active')
+ $('#warpPolarity').textContent=w.cents?'Цель достигнута':'Выплата достигла нуля'
  warpLanding(w)
  const value=w.paid??warpQuote(w)
  if(w.paid===null)bank=Math.round((bank+value)*100)/100
- historyLog.push({mode:6,x:w.p*w.target,stake,value})
+ historyLog.push({mode:6,x:w.p,stake,value})
  refreshWarpTools(w)
  $('#label').textContent=''
  update()
@@ -3087,7 +3063,7 @@ function warpAction(){
  const w=trip
  if(w.paid!==null)return
  const now=performance.now()
- if(warpClock(w,now)-w.start>=warpSeconds*1000){warpTick(w,now);return}
+ if(warpClock(w,now)-w.start>=w.n*50){warpTick(w,now);return}
  w.paid=warpQuote(w)
  bank=Math.round((bank+w.paid)*100)/100
  $('#warpPin').setAttribute('transform',`translate(${w.x} ${w.y})`)
