@@ -2,7 +2,7 @@ const dropCap=64,maxFusions=3
 const collapseMs=710
 const chainLead=420,chainIntervals=[2000,1500,1000,1000]
 const unitLabel=cents=>(cents%1?'≈':'')+(cents/100).toFixed(2).replace('.',',')+'×'
-let splitScene,splitBoost=false,splitRisk=1
+let splitScene,splitRisk=1
 const splitRates=[2,3,5].map(unit=>({unit}))
 const chainRanges=[[2,5],[3,8],[5,12]]
 // Continuation value per ball, measured in balls. At a new record the
@@ -24,16 +24,6 @@ function splitOdds(s){
 function splitInterval(s){
  const progress=dropEase((s.drops.length-1)/(dropCap-1))
  return s.level?chainIntervals[s.level]*(1.12-.24*progress):3000-1000*progress
-}
-function toggleSplitTest(){
- splitBoost=!splitBoost
- $('#splitTest').setAttribute('aria-checked',String(splitBoost))
- // Once assisted, the entire round stays outside the demo ledger.
- if(live&&splitBoost&&!splitScene.test){
-  splitScene.test=true
-  bank=Math.round((bank+stake)*100)/100
-  update()
- }
 }
 function dropBody(x,y,r,vx=0,vy=0){
  return {x,y,r,vx,vy,at:Infinity,size:.87+Math.random()*.26,seed:Math.random()*6.28,angle:Math.atan2(vy,vx),born:-Infinity}
@@ -89,6 +79,7 @@ function splitSkill(fuse){
 }
 function prepareGather(s,now,fusion){
  s.at=now
+ s.skyGather=now
  s.coreSize=10+Math.min(7,Math.sqrt(s.drops.length))
  // One short outward impulse for the group. Keep the initial velocity.
  const strength=(fusion?1:1.14)*(.94+Math.random()*.12)
@@ -201,6 +192,8 @@ function splitGame(){
   s.evolution=prior.evolution
   s.restBar=prior.restBar
   s.release=prior.release
+  s.skyGather=prior.skyGather
+  s.skyWaves=prior.skyWaves
   s.fx=prior.fx
   for(const f of s.fx)f.hit=true
   renderEvolution(s)
@@ -213,7 +206,6 @@ function splitGame(){
  }else splitEvolution(s)
  $('#earlyFuse').onclick=()=>splitSkill(true)
  $('#massSplit').onclick=()=>splitSkill(false)
- $('#splitTest').onclick=toggleSplitTest
  if(!prior)initMultiplier()
  stepScore(s.x)
  words($('#status'),'1 шарик по '+unitLabel(s.unit))
@@ -265,8 +257,7 @@ function splitAction(){
  if(!live){
   if(splitScene.phase!=='idle')splitGame()
   stake=+bet.value
-  splitScene.test=splitBoost
-  if(!splitScene.test)bank=Math.round((bank-stake)*100)/100
+  changeBank(-stake)
   live=true
   if(reduced.matches){cancelAnimationFrame(splitScene.frame);splitScene.frame=requestAnimationFrame(splitScene.paint)}
  }
@@ -383,7 +374,12 @@ function dropAdvance(s,now){
  }
  if(now<s.impact)return
  const odds=splitOdds(s)
- const divide=rnd()<(splitBoost?Math.max(.92,odds):odds)
+ const divide=rnd()<(testBoost?Math.max(.92,odds):odds)
+ if(!reduced.matches){
+  const waves=s.skyWaves??=[]
+  const strength=(divide?.17:-.36)/s.chain.size**.72
+  for(const a of s.chain)waves.push({x:a.x,y:a.y,at:now,strength})
+ }
  const next=[]
  let count=s.drops.length
  for(const a of s.drops){
@@ -438,14 +434,14 @@ function splitTake(){
  s.auto=(s.finalCount===dropCap&&s.level===maxFusions&&s.phase==='running')
  if(s.phase!=='fusion')prepareGather(s,performance.now(),false)
  s.phase='collect'
- words($('#status'),(s.test?'Тест · ':'')+(s.auto?'Автозабор · Максимум':'Забрали')+' · '+money(Math.floor(stake*s.x*100+1e-7)/100))
+ words($('#status'),(s.auto?'Автозабор · Максимум':'Забрали')+' · '+money(Math.floor(stake*s.x*100+1e-7)/100))
  update()
 }
 function dropFinish(s){
  s.phase='done'
- const paid=s.test?Math.floor(stake*s.x*100+1e-7)/100:credit(s.x)
+ const paid=credit(s.x)
  const outcome=!paid?'Все шарики исчезли':s.auto?'Автозабор · Максимум':'Забрали'
- words($('#status'),(s.test?'Тест · ':'')+outcome+' · '+money(paid))
+ words($('#status'),outcome+' · '+money(paid))
  splitRelease(s,paid?s.at+collapseMs:performance.now(),paid?'collect':'loss')
  if(!paid)jolt(true)
  if(!reduced.matches)motion($('#result'),[
@@ -729,4 +725,73 @@ function dropBurst(c,f,ms,gain){
   }
  }
  c.restore()
+}
+
+// Keep the shared sky's coordinates intact. Only the projected positions move.
+function splitSkyFrame(s,now,dt){
+ if(!s?.canvas.isConnected)return null
+ const box=s.canvas.getBoundingClientRect(),scale=box.width/448
+ if(!scale)return null
+ const running=s.phase==='running'
+ const density=Math.min(1,s.drops.length/dropCap)
+ const ramp=dropEase((density-.125)/.625)
+ const heat=running ? .16*density+1.3*density**2+.85*ramp*(1-density) : 0
+ s.skyHeat=(s.skyHeat||0)+(heat-(s.skyHeat||0))*(1-Math.exp(-dt*4))
+ s.skyTime=(s.skyTime||0)+dt*(.62+2.35*s.skyHeat)
+ const age=s.skyGather==null?0:now-s.skyGather
+ const u=age/collapseMs
+ const rebound=Math.max(0,age-collapseMs)/1000
+ const flare=rebound*10*Math.exp(1-rebound*10)
+ const push=dropEase(u/.24)*(1-dropEase((u-.24)/.37))
+ const pull=dropEase((u-.29)/.55)*(1-dropEase(rebound/.18))
+ const waves=s.skyWaves??=[]
+ while(waves.length&&now-waves[0].at>820)waves.shift()
+ return {cx:box.left+box.width/2,cy:box.top+box.height/2+24,scale,
+  time:s.skyTime,heat:s.skyHeat,dt,now,waves,bodies:running?s.drops:[],
+  lens:.24*push-.89*pull+.32*flare-.06*dropEase((rebound-.22)/.14)*(1-dropEase((rebound-.36)/.36)),
+  flare,twist:.19*pull-.08*flare}
+}
+function splitStar(f,star,x,y){
+ const dx=(x-f.cx)/f.scale,dy=(y-f.cy)/f.scale
+ const depth=.48+.48*star.z
+ const a=star.phase,t=f.time
+ const state=star.splitOffset??={x:0,y:0,vx:0,vy:0}
+ if(!(f.now-state.at<100))state.x=state.y=state.vx=state.vy=0
+ state.at=f.now
+ const drift=depth*(2+22*f.heat)
+ const eddy=t*(1.32+.47*star.z)+2*a
+ const swirl=.34*Math.min(1,f.heat)
+ let tx=drift*(Math.sin(t+a)+.54*Math.cos(.71*t+dy*.021)+swirl*Math.sin(eddy+dy*.013))
+ let ty=drift*(Math.cos(.87*t+a)+.54*Math.sin(.68*t-dx*.018)+swirl*Math.cos(.83*eddy-dx*.016))
+ let glow=0
+ if(Math.abs(dx)<340&&Math.abs(dy)<250){
+  let gx=0,gy=0,mass=0
+  for(const b of f.bodies){
+   const rx=b.x-dx,ry=b.y-dy,d2=rx*rx+ry*ry
+   if(d2>14400)continue
+   const w=(1-d2/14400)**2
+   gx+=(rx-.55*ry)*w;gy+=(ry+.55*rx)*w;mass+=w
+  }
+  const force=.24*depth/(1+.8*mass)
+  tx+=gx*force;ty+=gy*force
+  glow=.065*mass/(1+mass)
+ }
+ for(const w of f.waves){
+  const rx=dx-w.x,ry=dy-w.y,d=Math.hypot(rx,ry)
+  const local=(f.now-w.at-d*1.28)/230
+  if(local<=0||local>=1.8)continue
+  const pulse=local*4*Math.exp(1-4*local)*(1-dropEase(local-0.8))
+  const hit=w.strength*pulse*Math.exp(-d/115)
+  const k=hit*depth*54/Math.max(18,d)
+  tx+=rx*k;ty+=ry*k;glow+=Math.abs(hit)*.58
+ }
+ // A damped spring carries momentum through overlapping reactions.
+ const h=f.dt,drag=Math.exp(-15*h)
+ state.vx=(state.vx+(tx-state.x)*260*h)*drag
+ state.vy=(state.vy+(ty-state.y)*260*h)*drag
+ state.x+=state.vx*h;state.y+=state.vy*h
+ const weight=Math.exp(-(dx*dx+dy*dy)/185000)
+ const lens=f.lens*weight*(.83+.17*depth),turn=f.twist*weight*depth
+ state.light=Math.min(.54,glow+weight*f.flare*.56)*depth
+ return {x:f.scale*(state.x+dx*lens-dy*turn),y:f.scale*(state.y+dy*lens+dx*turn),light:state.light}
 }

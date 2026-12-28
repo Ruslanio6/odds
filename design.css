@@ -2,21 +2,23 @@
 :root {
   color-scheme: dark;
   --bg: #090909;
-  --panel: #161616;
-  --tag: #191919;
-  --selected: #262626;
+  --surface-alpha: .7;
+  --panel: rgb(22 22 22 / var(--surface-alpha));
+  --tag: rgb(25 25 25 / var(--surface-alpha));
+  --selected: rgb(38 38 38 / var(--surface-alpha));
   --text: #fafafa;
   --secondary: #bbb;
   --muted: #999;
   --hairline: #ffffff12;
   --font: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --stage-height: min(404px,96vw);
+  --corner: superellipse(1.6);
   --tag-height: 25px;
   --tag-padding: 10px;
   --tag-radius: 8px;
   --tag-font: 12px;
   --action-height: 52px;
-  --action-radius: 15px;
+  --action-radius: 18px;
   --detail-font: 13px;
   --score-size: clamp(31px,8.8vw,42px);
   --score-height: clamp(54px,14vw,66px);
@@ -39,16 +41,26 @@ button { cursor:pointer;touch-action:manipulation;gap:7px;height:37px;padding:0 
 button:enabled:hover { filter:brightness(1.18);color:white }
 button:enabled:active { transform:scale(.94,.9);transition-duration:80ms }
 button:disabled { cursor:default }
-button:focus-visible,.field:has(input:focus-visible) { outline:2px solid #aaa;outline-offset:2px }
+button:focus-visible { outline:2px solid #aaa;outline-offset:2px }
 button svg,.balance svg { width:17px;height:17px }
 button[hidden],#tools[hidden],#gameTools[hidden],.variants[hidden] { display:none }
 
-/* Four equal slots. The selected pill and the incoming tabs move together. */
-nav { margin:auto;position:relative;isolation:isolate;border-radius:30px;background:#141414;
-  width:min(100%,394px);height:47px;padding:5px;overflow:hidden;justify-content:flex-start }
+/* Continuous corners. Circular objects keep their native geometry. */
+nav,nav::before,button,.field,.chip,.choice::before,#autoWrap,
+#grid em,#towerActions button span,#towerActions button span>i,
+#fusionPreview,.charge,.splitTimer,.splitTimer i,.splitTimer b {
+  corner-shape:var(--corner)
+}
+
+/* Four full tabs, with the remaining space shared by neighbouring previews. */
+nav { margin:clamp(-44px,calc(340px - 50svh),0px) auto 0;position:relative;isolation:isolate;border-radius:30px;background:rgb(20 20 20 / var(--surface-alpha));
+  width:100%;height:47px;padding:5px;overflow:hidden;justify-content:flex-start }
 nav::before { content:"";position:absolute;z-index:-1;top:5px;left:0;height:37px;width:var(--w);
-  transform:translateX(var(--left));background:#2b2b2b;border-radius:22px;transition:transform var(--slide),width var(--slide) }
-nav button { flex:0 0 25%;padding:0;min-width:0;font-size:13px;letter-spacing:-.025em }
+  transform:translateX(var(--left));background:rgb(43 43 43 / var(--surface-alpha));border-radius:22px;transition:transform var(--slide),width var(--slide) }
+nav .gameTabs { display:flex;flex:0 0 100%;min-width:0;overflow:clip;
+  mask-image:linear-gradient(to right,transparent,#000 var(--fade-left,0px),#000 calc(100% - var(--fade-right,0px)),transparent) }
+nav button { flex:0 0 calc(100% / 4.8);translate:var(--offset,0px) 0;
+  transition:translate var(--slide),transform .35s var(--ease),color .18s,filter .18s;padding:0;min-width:0;font-size:13px;letter-spacing:-.025em }
 nav button svg { flex:none;transition:transform var(--slide) }
 nav button.on { color:white }
 nav button.on svg { transform:scale(1.1) }
@@ -126,8 +138,9 @@ footer { display:flow-root }
 .balance button svg { color:#878787;width:14px }
 .row { gap:10px }
 .field,#action,#collectFloor { height:var(--action-height);border-radius:var(--action-radius);min-width:0 }
-.field { position:relative;flex:1;gap:4px;padding:6px;background:var(--panel) }
-.field button { width:36px;height:36px;flex:none;padding:0;border-radius:10px;background:#242424;font-size:13px;color:#ddd }
+.field { position:relative;flex:1;gap:4px;padding:6px;background:var(--panel);transition:background .18s }
+.field:has(input:focus) { background:rgb(29 29 29 / var(--surface-alpha)) }
+.field button { width:36px;height:36px;flex:none;padding:0;border-radius:10px;background:rgb(36 36 36 / var(--surface-alpha));font-size:13px;color:#ddd }
 .field input { width:0;flex:1;padding-left:10px;font-size:17px;font-weight:600;appearance:textfield;outline:none }
 #stakeDigits:not([hidden]) { position:absolute;left:16px;display:flex;align-items:center;
   font-size:17px;font-weight:600;letter-spacing:0;pointer-events:none }
@@ -141,7 +154,7 @@ input::-webkit-inner-spin-button { display:none }
 #action:has(#amount) { display:grid;grid-template-columns:max-content 7ch;gap:8px;letter-spacing:0 }
 #amount { display:block;width:7ch;text-align:right;transform-origin:right }
 #collectFloor,.deciding .field { display:none }
-.deciding #collectFloor { display:flex;flex:1;background:#252525;color:#eee }
+.deciding #collectFloor { display:flex;flex:1;background:rgb(37 37 37 / var(--surface-alpha));color:#eee }
 .deciding :is(#collectFloor,#action) { font-size:clamp(12px,3.35vw,14px);padding:0 3px }
 
 @media(max-height:760px) {
@@ -169,12 +182,27 @@ input::-webkit-inner-spin-button { display:none }
   *,*::before,*::after { animation:none!important;transition:none!important }
 }
 
-#splitTest { position:fixed;top:18px;right:20px;z-index:5;height:32px;padding:0 10px;gap:9px;font-size:13px }
-#splitTest span { width:29px;height:17px;border-radius:12px;background:#303030;transition:background .24s }
-#splitTest span::after { content:"";display:block;width:11px;height:11px;margin:3px;border-radius:50%;background:#aaa;transition:transform .26s var(--ease),background .24s }
-#splitTest[aria-checked=true] { color:var(--text) }
-#splitTest[aria-checked=true] span { background:#eee }
-#splitTest[aria-checked=true] span::after { transform:translateX(12px);background:#171717 }
+#testSwitch { position:relative;margin:12px auto 0;height:32px;padding:0 10px 0 13px;gap:10px;
+  border-radius:20px;background:rgb(20 20 20 / var(--surface-alpha));font-size:13px;letter-spacing:-.025em;
+  transition:background .24s,color .24s,transform .3s var(--ease) }
+#testSwitch > svg { width:16px;height:16px;flex:none;margin-right:-26px;opacity:0;
+  pointer-events:none;transform:rotate(-55deg) scale(.15);
+  transition:margin-right .34s var(--ease),opacity .16s,transform .27s ease-in }
+#testSwitch[aria-checked=true] > svg { margin-right:-4px;opacity:1;transform:none;
+  transition:margin-right .34s var(--ease),opacity .19s .06s,transform .48s cubic-bezier(.24,1.55,.38,1) .04s;
+  animation:luckGlow .56s ease-out }
+@keyframes luckGlow {
+  0%,100% { filter:drop-shadow(0 0 0 transparent) }
+  38% { filter:drop-shadow(0 0 5px #fffc) }
+}
+#testSwitch span { position:relative;width:40px;height:16px;border-radius:60px;
+  background:rgb(48 48 48 / var(--surface-alpha));transition:background .24s }
+#testSwitch span::after { content:"";position:absolute;inset:2px auto 2px 2px;width:60%;
+  border-radius:60px;background:#aaa;
+  transition:transform .28s var(--ease),background .24s }
+#testSwitch[aria-checked=true] { color:var(--text);background:rgb(35 35 35 / var(--surface-alpha)) }
+#testSwitch[aria-checked=true] span { background:#eee }
+#testSwitch[aria-checked=true] span::after { transform:translateX(12px);background:#171717 }
 
 .splitTimer { width:96px;height:2px;margin:3px auto 0;position:relative;background:#ffffff0c;border-radius:2px }
 .splitTimer i,.splitTimer b { position:absolute;inset:0;border-radius:inherit;pointer-events:none }
@@ -203,6 +231,6 @@ input::-webkit-inner-spin-button { display:none }
 .splitEvolution li em { position:absolute;inset:0;font-style:normal;font-variant-numeric:tabular-nums }
 
 #fusionPreview { position:absolute;bottom:calc(100% + 10px);left:-38px;pointer-events:none;white-space:nowrap;
- background:#202020;color:#eee;border-radius:10px;padding:7px 11px;font-size:12px;opacity:0;
+ background:rgb(32 32 32 / var(--surface-alpha));color:#eee;border-radius:10px;padding:7px 11px;font-size:12px;opacity:0;
  transform:translateY(4px);transition:opacity .16s,transform .2s var(--ease) }
 #earlyFuse:is(:hover,:focus-visible) + #fusionPreview { opacity:1;transform:none }
