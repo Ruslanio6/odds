@@ -467,6 +467,17 @@ function warpVelocity(ship,now,base){
  const remaining=Math.max(0,Math.min(1,(ship.boostEnd-warpClock(ship,now)+ship.start)/350))
  return launch*(base*(1+.85*remaining*remaining*(3-2*remaining))+kick)
 }
+// Re-enter just beyond a random point on the viewport perimeter, including on ultrawides.
+function gravityReenter(f,cx,cy,unit){
+ const w=skyW+32,h=skyH+32
+ const edge=Math.random()*2*(w+h)
+ const x=(edge<2*w?edge%w:edge<2*w+h?0:w)-16-cx
+ const y=(edge<2*w?(edge<w?0:h):(edge-2*w)%h)-16-cy
+ f.r=Math.hypot(x,y)/unit
+ f.a=Math.atan2(y,x)
+ f.turns=undefined
+ f.birth=0
+}
 function skyLoop(now){
  const dt=Math.min(.04,(now-last)/1000);last=now
  if(mode===1||mode===2||mode===4||mode===7){
@@ -519,7 +530,7 @@ function skyLoop(now){
  const impact=cruise&&!reduced.matches?trip?.impact:null
  const impactAge=impact?(now-impact.at)/1000:Infinity
  const matter=mode===8&&!reduced.matches&&splitSkyFrame(splitScene,now,dt)
- const rect=mode===3?stage.getBoundingClientRect():null
+ const rect=mode===3&&skyAngle!==0?stage.getBoundingClientRect():null
  if(rect){ctx.save();ctx.beginPath();ctx.rect(0,0,innerWidth,innerHeight);ctx.clip()}
  for(let star of stars){
  let {z,phase}=star
@@ -551,65 +562,63 @@ function skyLoop(now){
   const reach=340
   const warp=gravityState?.warp||0
   const flight=gravityState?.reverse||0
-  if(star.infall||d<reach||flight>0){
-   const f=star.infall??={r:d<reach?57+(reach-57)*(d/reach)**2:d,a:Math.atan2(y-cy,x-cx),outer:d>=reach}
-   const step=reduced.matches?0:dt*blend*skyRateFactor
-   const near=Math.min(1,76/Math.max(1,f.r))
-   const pull=(1+warp*1.65)*(.86+.28*z)
-   // Sample once per approach. Spread the extra orbital time over a soft radial band.
-   if(!f.outer&&f.r<89&&f.turns===undefined){
-    f.turns=Math.random()<.36?1+Math.random():0
-    f.rim=69+Math.random()*10
-   }
-   const angular=.04+2.05*near**2.65
-   const radial=(44-26*near**2+Math.max(0,70-f.r)*3)*(f.outer?.12:1)
-   const band=f.turns?Math.max(0,1-Math.abs(f.r-f.rim)/10):0
-   const delay=band?f.turns*Math.PI*2*Math.sin(band*Math.PI/2)**2/(10*angular):0
-   const speed=flight*(1.1+3.9*z)
-   f.r*=Math.exp(-step*speed)
-   f.r-=step*pull/(1/radial+delay)
-   f.a+=step*pull*angular*(1-.96*flight)
-   const edge=f.outer?reach*.63:56
-   if(f.r<edge){
-    f.r=f.outer?Math.hypot(innerWidth,innerHeight)/unit*.56:reach+flight*95
-    f.a+=2.4+phase
-    f.turns=undefined
-    f.birth=0
-   }
-   // Recycle off-screen points invisibly, including during an impulse.
-   if(f.birth!=null)f.birth=Math.min(1,f.birth+dt/.28)
-   const fade=Math.min(1,Math.max(0,(f.r-edge)/(f.outer?94:15)),f.birth??1)
-   const visibility=fade*fade*(3-2*fade)
-   x+=(cx+unit*f.r*Math.cos(f.a)-x)*blend
-   y+=(cy+unit*f.r*Math.sin(f.a)-y)*blend
-   if(mode===5||blend>.00001){
-    const bright=.5+.5*Math.sin(f.a+.43)
-    const light=(.23+.46*z)*(.82+.18*Math.sin((now-(gravityState?.skyLag||0))*.002+phase))
-    const gain=near**3*(.1+.48*bright)
-    const depth=Math.min(1,f.r/330)
-    const center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
-    const base=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
-    ctx.globalAlpha=(base*(1-blend)+Math.min(1,light+gain+flight*depth*.34)*blend)*visibility
-    const size=(.25+.525*z)*(1-blend)+(.46+.68*z+gain*.45)*(1+flight*(depth-.48))*blend
-    ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2)
-    ctx.fillStyle='#fff';ctx.fill()
-    continue
-   }
+  const f=star.infall??={r:d<reach?57+(reach-57)*(d/reach)**2:d,a:Math.atan2(y-cy,x-cx)}
+  const step=reduced.matches?0:dt*blend*skyRateFactor
+  const near=Math.min(1,76/Math.max(1,f.r))
+  const pull=(1+warp*1.65)*(.86+.28*z)
+  // Sample once per approach. Spread the extra orbital time over a soft radial band.
+  if(f.r<89&&f.turns===undefined){
+   f.turns=Math.random()<.36?1+Math.random():0
+   f.rim=69+Math.random()*10
+  }
+  const angular=.04*Math.min(1,(reach/f.r)**2)+2.05*near**2.65
+  const radial=(44-26*near**2+Math.max(0,70-f.r)*3)/(1+.85*Math.max(0,f.r/reach-1))**.55
+  const band=f.turns?Math.max(0,1-Math.abs(f.r-f.rim)/10):0
+  const delay=band?f.turns*Math.PI*2*Math.sin(band*Math.PI/2)**2/(10*angular):0
+  const speed=flight*(1.1+3.9*z)
+  f.r*=Math.exp(-step*speed)
+  f.r-=step*pull/(1/radial+delay)
+  f.a+=step*pull*angular*(1-.96*flight)
+  if(f.r<56){
+   if(blend>.995)gravityReenter(f,cx,cy,unit)
+   else f.r=56
+  }
+  if(f.birth!=null)f.birth=Math.min(1,f.birth+dt/.28)
+  const fade=Math.min(1,Math.max(0,(f.r-56)/15),f.birth??1)
+  const visibility=fade*fade*(3-2*fade)
+  x+=(cx+unit*f.r*Math.cos(f.a)-x)*blend
+  y+=(cy+unit*f.r*Math.sin(f.a)-y)*blend
+  if(mode===5||blend>.00001){
+   const bright=.5+.5*Math.sin(f.a+.43)
+   const light=(.23+.46*z)*(.82+.18*Math.sin((now-(gravityState?.skyLag||0))*.002+phase))
+   const gain=near**3*(.1+.48*bright)
+   const depth=Math.min(1,f.r/330)
+   const center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
+   const base=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
+   ctx.globalAlpha=(base*(1-blend)+Math.min(1,light+gain+flight*depth*.34)*blend*visibility)
+   const size=(.25+.525*z)*(1-blend)+(.46+.68*z+gain*.45)*(1+flight*(depth-.48))*blend
+   ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2)
+   ctx.fillStyle='#fff';ctx.fill()
+   continue
   }
  }else if(star.infall)delete star.infall
  if(rect){
   const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2
-  const a=skyAngle*(.5+.5*z),dx=x-cx,dy=y-cy
+  // Complete whole turns so every depth rejoins its drifting position at rest.
+  const turns=Math.max(1,Math.round((1+orbitRisk)*(.5+.5*z)))
+  const a=skyAngle*turns+.32*(z-.6)*Math.sin(skyAngle),dx=x-cx,dy=y-cy
   const rx=dx*Math.cos(a)-dy*Math.sin(a),ry=dx*Math.sin(a)+dy*Math.cos(a)
   x=cx+rx;y=cy+ry
-  len=Math.abs(skyRate)*.028*z
-  ctx.lineWidth=.6+z;ctx.globalAlpha=(.25+.4*z)*(.75+.25*Math.sin(now*.002+phase))
+  // At low speed reuse the same point rendering as the other tabs.
+  const arcLength=Math.abs(skyRate)*.028*z
   const radius=Math.hypot(rx,ry)
-  if(radius>0){
+  if(radius*arcLength>.35){
+   ctx.lineWidth=.6+z
+   ctx.globalAlpha=(.25+.4*z)*(.75+.25*Math.sin(now*.002+phase))
    const angle=Math.atan2(ry,rx)
-   ctx.beginPath();ctx.arc(cx,cy,radius,angle,angle+Math.max(.001,len));ctx.stroke()
+   ctx.beginPath();ctx.arc(cx,cy,radius,angle,angle+arcLength);ctx.stroke()
+   continue
   }
-  continue
  }
  let center=Math.min(1,Math.hypot((x-innerWidth/2)/230,(y-innerHeight/2)/200))
  ctx.globalAlpha=(.19+.42*z)*(.76+.24*Math.sin(now*.002+phase))*(.48+.52*center)
@@ -1522,7 +1531,7 @@ function orbitTable(n,r){
 function orbitHistory(){renderHistory('#orbitPast',3)}
 function polar(a,r){return [Math.sin(a)*r,-Math.cos(a)*r]}
 function orbit(){
- orbitPhase=0;orbitIndex=0;skyRate=0
+ orbitPhase=0;orbitIndex=0;skyAngle=skyRate=0
  const n=orbitCount,step=tau/n
  orbitValues=orbitTable(n,orbitRisk)
  let wheel=''
@@ -1623,7 +1632,7 @@ function spinOrbit(){
  const dots=sectors.map(g=>g.querySelector('circle'))
  initMultiplier()
  const sub=$('.orbitScore > span')
- const from=orbitIndex,baseRing=orbitPhase,baseSky=skyAngle
+ const from=orbitIndex,baseRing=orbitPhase
  const steps=1440+orbitRisk*192+Math.round((orbitCoast-1.28)*240),peak=2.2+orbitRisk*1.2
  let start,frames,hits,nextHit=0,lastTick=-Infinity
  // Keep equal pocket odds independent of launch conditions.
@@ -1692,7 +1701,8 @@ function spinOrbit(){
   if(!reduced.matches){
    const decay=Math.exp(-elapsed*5)
    skyRate=-peak*u*(1.6-.6*u)*decay
-   skyAngle=baseSky-peak*(lock*u*u*(.8-.2*u)+decay*Math.sin(elapsed*11)/11)
+   const progress=u*u*(.8-.2*u)/.6
+   skyAngle=-tau*(progress+decay*Math.sin(elapsed*11)/(11*lock*.6))
   }
   if(t<end){requestAnimationFrame(frameSpin);return}
   orbitPhase=ring;orbitIndex=k
@@ -1705,7 +1715,7 @@ function spinOrbit(){
   hit(ball,24,65);orbitWave(sectors,k);orbitHistory()
   motion(ball.lastChild,[{transform:'scale(1.6)'},{transform:'scale(.87)'},{transform:'none'}],430)
   live=false;$('#label').textContent='';update()
-  skyRate=0
+  skyAngle=skyRate=0
 
  }
  launch()
